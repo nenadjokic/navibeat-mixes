@@ -205,7 +205,7 @@ many of your listening sessions they share with it and how close to it you
 played them. It reads Navidrome's own play history of the last 180 days, keeps
 everything on your server and sends nothing anywhere.
 
-Four things have to be true:
+Five things have to be true:
 
 1. **Navidrome 0.65.0 or newer.** From 0.65.0 Navidrome tells a plugin which
    user asked for similar songs. Older servers do not, and the plugin then
@@ -215,25 +215,32 @@ Four things have to be true:
    built from the play history, which only that file can read. The default
    file does not answer similar-songs requests.
 3. **The plugin listed in `Agents`.** Navidrome only asks agents that are
-   named there, in that order. The name is the file name without `.ndp`:
+   named there, in that order, and the plugin's name is its file name without
+   `.ndp`: `navibeat-mixes`. Put it in front of your current list and keep the
+   rest as it is. With Navidrome's default list (`deezer,listenbrainz`) that is:
 
    ```toml
    Agents = "navibeat-mixes,deezer,listenbrainz"
    ```
 
    or as an environment variable, `ND_AGENTS=navibeat-mixes,deezer,listenbrainz`.
-   Navidrome's default is `deezer,listenbrainz`, so without this line the
-   plugin is never asked. Put it first to have your own listening tried before
-   the online services; restart Navidrome after changing it.
-4. **The user granted on the Users Permission card** ("Allow all users", or the
+   If your list also has `lastfm` or another agent, keep it there after
+   `navibeat-mixes`. Without the name in the list the plugin is never asked.
+   Restart Navidrome after changing it.
+4. **The account not left out** by "Build mixes only for these accounts". An
+   account left out there gets no personal answer either.
+5. **The user granted on the Users Permission card** ("Allow all users", or the
    account ticked). Navidrome passes the name only for a user the plugin may
    see.
 
 When the plugin has nothing to say (you never played that song, or played it
 with nothing around it), it answers nothing and Navidrome asks the next agent
-in the list, exactly as before. A short answer is topped up by Navidrome's own
-fallbacks. Every song it returns is a song from your history, matched by its
-id, so a deleted file simply drops out.
+in the list, exactly as before. When it does answer, even with a few songs,
+Navidrome takes that answer and does not ask the agents after it for that
+request. A short answer is topped up by Navidrome's fallbacks (for example
+songs by similar artists), not by the next agent's own similar-songs list.
+Every song it returns is a song from your history, matched by its id, so a
+deleted file simply drops out.
 
 ## Stable identity
 

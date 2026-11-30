@@ -5,9 +5,12 @@ package main
 import (
 	"time"
 
+	"github.com/extism/go-pdk"
+
 	"github.com/navidrome/navidrome/plugins/pdk/go/host"
 	"github.com/navidrome/navidrome/plugins/pdk/go/metadata"
 
+	"github.com/nenadjokic/navibeat-mixes/internal/config"
 	"github.com/nenadjokic/navibeat-mixes/internal/library"
 	"github.com/nenadjokic/navibeat-mixes/internal/mixes"
 	"github.com/nenadjokic/navibeat-mixes/internal/similar"
@@ -78,6 +81,13 @@ func (similarSongs) GetSimilarSongsByArtist(req metadata.SimilarSongsByArtistReq
 // personal to say.
 func personalSimilar(username, seedID string, count int, seedTracks func(*library.Client) ([]string, error)) *metadata.SimilarSongsResponse {
 	if username == "" || seedID == "" || count <= 0 {
+		return nil
+	}
+	// "Build mixes only for these accounts" promises that a left-out account
+	// costs no work at all, so it gets no personal answer either and
+	// Navidrome asks the next agent.
+	cfg := config.Load(func(key string) string { v, _ := pdk.GetConfig(key); return v })
+	if !cfg.BuildsFor(username) {
 		return nil
 	}
 	ids, err := seedTracks(library.New(host.SubsonicAPICall, username))
