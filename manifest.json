@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/navidrome/navidrome/refs/heads/master/plugins/manifest-schema.json",
   "name": "NaviBeat Mixes",
   "author": "Nenad Jokic",
-  "version": "0.9.33",
+  "version": "0.9.34",
   "description": "Listening-aware playlists: time-of-day mixes, Rediscover, and Wrapped recaps. Now also decides how NaviBeat draws them.",
   "website": "https://navibeat.app",
   "permissions": {
@@ -13,7 +13,7 @@
       "reason": "Required to read your library and create the playlists."
     },
     "users": {
-      "reason": "Required to build mixes per user. Every Subsonic call needs a user to act as."
+      "reason": "Required to build mixes per user. Every Subsonic call needs a user to act as. With the Navidrome 0.64 file on Navidrome 0.65.0 or newer, it is also what tells the plugin who asked for similar songs, so it can answer from that person's own listening."
     },
     "kvstore": {
       "reason": "Required to remember when you listen to what, which is what makes the mixes personal. Stays on your server."
@@ -25,7 +25,7 @@
       ]
     },
     "scrobbleRetriever": {
-      "reason": "Used only by On Repeat, to count how many times you played each song in the last 30 days from Navidrome's own play history. Stays on your server."
+      "reason": "Reads Navidrome's own play history for two things: On Repeat counts how many times you played each song in the last 30 days, and similar songs (when you list the plugin in Agents) finds the songs you play near the one you asked about. Stays on your server."
     }
   },
   "config": {

@@ -110,7 +110,14 @@ type envelope struct {
 				Name string `json:"name"`
 			} `json:"musicFolder"`
 		} `json:"musicFolders"`
-		Album         album `json:"album"`
+		Album album `json:"album"`
+		// Artist is the getArtist answer, read only for the album ids a
+		// personal similar-songs seed expands through (seed_tracks.go).
+		Artist struct {
+			Album []struct {
+				ID string `json:"id"`
+			} `json:"album"`
+		} `json:"artist"`
 		SearchResult3 struct {
 			Song []song `json:"song"`
 		} `json:"searchResult3"`

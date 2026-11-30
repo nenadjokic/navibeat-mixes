@@ -125,6 +125,7 @@ and a test fails the build if any other field ever appears in that payload.
 
 - Navidrome **0.63.1 or newer**, with plugins enabled
   (the `navibeat-mixes-navidrome-0.64.ndp` file needs **0.64.0 or newer**)
+- Personal similar songs: the 0.64 file on Navidrome **0.65.0 or newer**, with the plugin listed in `Agents`
 - Nothing else
 
 ## Install
@@ -175,7 +176,7 @@ its name is in "Build mixes only for these accounts". Saving that card reloads t
 | `users` | Mixes are per user, and every Subsonic call needs a user |
 | `kvstore` | To remember when you listen to what |
 | `http` | Only if you switch on Wrapped sharing (off by default), and only to navibeat.app |
-| `scrobbleRetriever` | 0.64 file only: On Repeat counts your plays of the last 30 days from Navidrome's own play history |
+| `scrobbleRetriever` | 0.64 file only: On Repeat counts your plays of the last 30 days from Navidrome's own play history, and [personal similar songs](#personal-similar-songs-0934-navidrome-0650-or-newer) reads the last 180 days |
 
 Your mixes appear within a minute of enabling it, and refresh at 04:00 daily.
 
@@ -193,6 +194,46 @@ Your mixes appear within a minute of enabling it, and refresh at 04:00 daily.
 > **To watch a run happen**, set `Plugins.LogLevel = "debug"` in
 > `navidrome.toml` and filter the log for `plugin=navibeat-mixes`. Every run
 > says what it did, including when it found nothing to work with.
+
+## Personal similar songs (0.9.34, Navidrome 0.65.0 or newer)
+
+When a client asks Navidrome for similar songs (Subsonic `getSimilarSongs`
+and `getSimilarSongs2`, which apps use for song radio, and the InstantMix
+calls of Navidrome's Jellyfin API), the plugin can answer from your own listening:
+the songs you actually play near that song, album or artist, ranked by how
+many of your listening sessions they share with it and how close to it you
+played them. It reads Navidrome's own play history of the last 180 days, keeps
+everything on your server and sends nothing anywhere.
+
+Four things have to be true:
+
+1. **Navidrome 0.65.0 or newer.** From 0.65.0 Navidrome tells a plugin which
+   user asked for similar songs. Older servers do not, and the plugin then
+   stays out of the way.
+2. **The Navidrome 0.64 file**, installed as `navibeat-mixes.ndp` (see
+   [Which file do I download?](#which-file-do-i-download)). The answer is
+   built from the play history, which only that file can read. The default
+   file does not answer similar-songs requests.
+3. **The plugin listed in `Agents`.** Navidrome only asks agents that are
+   named there, in that order. The name is the file name without `.ndp`:
+
+   ```toml
+   Agents = "navibeat-mixes,deezer,listenbrainz"
+   ```
+
+   or as an environment variable, `ND_AGENTS=navibeat-mixes,deezer,listenbrainz`.
+   Navidrome's default is `deezer,listenbrainz`, so without this line the
+   plugin is never asked. Put it first to have your own listening tried before
+   the online services; restart Navidrome after changing it.
+4. **The user granted on the Users Permission card** ("Allow all users", or the
+   account ticked). Navidrome passes the name only for a user the plugin may
+   see.
+
+When the plugin has nothing to say (you never played that song, or played it
+with nothing around it), it answers nothing and Navidrome asks the next agent
+in the list, exactly as before. A short answer is topped up by Navidrome's own
+fallbacks. Every song it returns is a song from your history, matched by its
+id, so a deleted file simply drops out.
 
 ## Stable identity
 

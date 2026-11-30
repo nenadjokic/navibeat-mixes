@@ -1,0 +1,142 @@
+//go:build scrobbles
+
+package main
+
+import (
+	"time"
+
+	"github.com/navidrome/navidrome/plugins/pdk/go/host"
+	"github.com/navidrome/navidrome/plugins/pdk/go/metadata"
+
+	"github.com/nenadjokic/navibeat-mixes/internal/library"
+	"github.com/nenadjokic/navibeat-mixes/internal/mixes"
+	"github.com/nenadjokic/navibeat-mixes/internal/similar"
+)
+
+// Personal similar songs (#503799).
+//
+// Navidrome 0.65.0 and newer names the requesting user in a similar-songs
+// request (navidrome PR #6514, plugins/metadata_agent.go), and only when the
+// plugin holds the users permission and was granted that user. The answer is
+// the songs this user actually plays near the seed, read from Navidrome's own
+// play history. Nothing leaves the server.
+//
+// ONLY IN THE `scrobbles` BUILD. The play history is the ScrobbleRetriever
+// host service, which the default build cannot import (history_none.go), and
+// the collector's histogram keeps no play order, so the default build has no
+// honest way to answer and does not register the capability at all.
+//
+// Navidrome asks this plugin only when the admin lists it in the `Agents`
+// option (core/agents/agents.go, getEnabledAgentNames). Every way of having
+// nothing to say returns a nil answer and a nil error: an error is retried
+// with backoff and parks the agent, while a nil answer simply moves Navidrome
+// on to the next agent.
+
+const (
+	// How far back the history is read for co-listening.
+	similarWindow = 180 * 24 * time.Hour
+	// The newest plays are read first, at most this many pages of the host's
+	// 5000 (plugins/host_scrobbleretriever.go, maxScrobbleItems). A heavy
+	// listener's older plays are left out rather than overrunning the 30
+	// second call deadline, and a recent history is still a fair basis.
+	similarMaxPages = 2
+	// An artist seed reads at most this many of the artist's albums.
+	similarArtistAlbums = 20
+)
+
+func init() {
+	metadata.Register(&similarSongs{})
+}
+
+type similarSongs struct{}
+
+var (
+	_ metadata.SimilarSongsByTrackProvider  = (*similarSongs)(nil)
+	_ metadata.SimilarSongsByAlbumProvider  = (*similarSongs)(nil)
+	_ metadata.SimilarSongsByArtistProvider = (*similarSongs)(nil)
+)
+
+func (similarSongs) GetSimilarSongsByTrack(req metadata.SimilarSongsByTrackRequest) (*metadata.SimilarSongsResponse, error) {
+	return personalSimilar(req.Username, req.ID, int(req.Count), func(*library.Client) ([]string, error) {
+		return []string{req.ID}, nil
+	}), nil
+}
+
+func (similarSongs) GetSimilarSongsByAlbum(req metadata.SimilarSongsByAlbumRequest) (*metadata.SimilarSongsResponse, error) {
+	return personalSimilar(req.Username, req.ID, int(req.Count), func(c *library.Client) ([]string, error) {
+		return c.AlbumTrackIDs(req.ID)
+	}), nil
+}
+
+func (similarSongs) GetSimilarSongsByArtist(req metadata.SimilarSongsByArtistRequest) (*metadata.SimilarSongsResponse, error) {
+	return personalSimilar(req.Username, req.ID, int(req.Count), func(c *library.Client) ([]string, error) {
+		return c.ArtistTrackIDs(req.ID, similarArtistAlbums)
+	}), nil
+}
+
+// personalSimilar answers one request, or returns nil when there is nothing
+// personal to say.
+func personalSimilar(username, seedID string, count int, seedTracks func(*library.Client) ([]string, error)) *metadata.SimilarSongsResponse {
+	if username == "" || seedID == "" || count <= 0 {
+		return nil
+	}
+	ids, err := seedTracks(library.New(host.SubsonicAPICall, username))
+	if err != nil {
+		logf("user %s: similar songs could not read the seed %s: %v", username, seedID, err)
+		return nil
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	seeds := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		seeds[id] = true
+	}
+
+	plays, err := readRecentPlays(username, time.Now(), similarWindow, similarMaxPages)
+	if err != nil {
+		logf("user %s: similar songs could not read the play history: %v", username, err)
+		return nil
+	}
+
+	opt := similar.Defaults
+	opt.Count = count
+	ranked := similar.Rank(plays, seeds, opt)
+	if len(ranked) == 0 {
+		return nil
+	}
+	// Only the id: Navidrome matches it to a present library file first
+	// (core/matcher/matcher.go, matchByID, which skips missing files), and an
+	// entry with no artist never reaches the fuzzy title match, so an id that
+	// is gone simply drops out instead of turning into a different song.
+	songs := make([]metadata.SongRef, len(ranked))
+	for i, id := range ranked {
+		songs[i] = metadata.SongRef{ID: id}
+	}
+	return &metadata.SimilarSongsResponse{Songs: songs}
+}
+
+// readRecentPlays reads the user's plays inside the window, newest first, at
+// most maxPages pages. Unlike On Repeat's read (history_scrobbles.go), running
+// out of pages is not an error here: the newest plays are the ones read, and
+// they are a complete answer about recent listening.
+func readRecentPlays(username string, now time.Time, window time.Duration, maxPages int) ([]mixes.Play, error) {
+	from := now.Add(-window).Unix()
+	to := now.Unix()
+	opts := host.ScrobbleOptions{FromTimestamp: &from, ToTimestamp: &to, Descending: true, MaxItems: 5000}
+	var plays []mixes.Play
+	for page := 0; page < maxPages; page++ {
+		refs, next, err := host.ScrobbleRetrieverGetScrobbles(username, opts)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range refs {
+			plays = append(plays, mixes.Play{TrackID: r.MediaFileID, At: time.Unix(r.SubmissionTime, 0)})
+		}
+		if next == nil {
+			break
+		}
+		opts = *next
+	}
+	return plays, nil
+}
