@@ -59,6 +59,72 @@ type Pool struct {
 	Queue  []string `json:"q"`
 	// Complete is set once every list has been folded in.
 	Complete bool `json:"c"`
+	// Extra holds what each "Deep library" fetch brought back, by a key the
+	// caller chooses ("genre:Jazz", "decade:1960"). See SetExtra.
+	Extra map[string][]poolTrack `json:"x,omitempty"`
+}
+
+// SetExtra parks the answer of one getRandomSongs fetch with the pool
+// (#503931).
+//
+// The fetch is random, so asking twice gives two different answers, and a run
+// that continues in a second host call rebuilds its whole plan there. A
+// decade that could fill a mix with the first answer might not with the
+// second, the rotation would then pick different decades, and the second call
+// would write playlists for decades the first call never planned. Parked, the
+// answer is the same for every call of one run, and it is fetched once. An
+// empty answer is parked too, so it is not asked for again either.
+func (p *Pool) SetExtra(key string, tracks []mixes.Track) {
+	if p.Extra == nil {
+		p.Extra = map[string][]poolTrack{}
+	}
+	stored := make([]poolTrack, 0, len(tracks))
+	for _, t := range tracks {
+		stored = append(stored, poolTrack{
+			ID:         t.ID,
+			Artist:     t.Artist,
+			Genre:      t.Genre,
+			Genres:     t.Genres,
+			Year:       t.Year,
+			PlayCount:  t.PlayCount,
+			LastPlayed: unix(t.LastPlayed),
+			Added:      unix(t.Added),
+			Starred:    t.Starred,
+			Duration:   int(t.Duration / time.Second),
+			Rating:     t.Rating,
+		})
+	}
+	p.Extra[key] = stored
+}
+
+// ExtraTracks returns a parked fetch, and whether it was made at all.
+func (p *Pool) ExtraTracks(key string) ([]mixes.Track, bool) {
+	stored, ok := p.Extra[key]
+	if !ok {
+		return nil, false
+	}
+	out := make([]mixes.Track, 0, len(stored))
+	for _, t := range stored {
+		out = append(out, t.track())
+	}
+	return out, true
+}
+
+func (t poolTrack) track() mixes.Track {
+	return mixes.Track{
+		ID:         t.ID,
+		Artist:     t.Artist,
+		Genre:      t.Genre,
+		Genres:     t.Genres,
+		Year:       t.Year,
+		PlayCount:  t.PlayCount,
+		LastPlayed: fromUnix(t.LastPlayed),
+		Added:      fromUnix(t.Added),
+		Released:   fromUnix(t.Released),
+		Starred:    t.Starred,
+		Duration:   time.Duration(t.Duration) * time.Second,
+		Rating:     t.Rating,
+	}
 }
 
 // PoolFormat is the current stored shape of a Pool.
@@ -111,20 +177,7 @@ func fromUnix(s int64) time.Time {
 func (p *Pool) Tracks() []mixes.Track {
 	out := make([]mixes.Track, 0, len(p.Items))
 	for _, t := range p.Items {
-		out = append(out, mixes.Track{
-			ID:         t.ID,
-			Artist:     t.Artist,
-			Genre:      t.Genre,
-			Genres:     t.Genres,
-			Year:       t.Year,
-			PlayCount:  t.PlayCount,
-			LastPlayed: fromUnix(t.LastPlayed),
-			Added:      fromUnix(t.Added),
-			Released:   fromUnix(t.Released),
-			Starred:    t.Starred,
-			Duration:   time.Duration(t.Duration) * time.Second,
-			Rating:     t.Rating,
-		})
+		out = append(out, t.track())
 	}
 	return out
 }

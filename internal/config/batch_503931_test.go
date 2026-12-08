@@ -93,3 +93,28 @@ func TestMixCountsAreClampedAndTyposKeepTheDefault(t *testing.T) {
 		t.Fatalf("counts = %d %d %d %d, want the defaults", c.DailyMixCount, c.ArtistRadioCount, c.GenreRadioCount, c.DecadeCount)
 	}
 }
+
+// Deep library and Never Played are both off unless switched on, and Never
+// Played is the one mix whose switch defaults to off.
+func TestDeepLibraryAndNeverPlayedAreOffByDefault(t *testing.T) {
+	c := load(nil)
+	if c.DeepLibrary {
+		t.Fatal("deep library is on by default")
+	}
+	if c.MixEnabled("neverplayed") {
+		t.Fatal("Never Played is on by default")
+	}
+	if !c.MixEnabled("newmusic") || !c.MixEnabled("decade") {
+		t.Fatal("the existing mixes must stay on by default")
+	}
+	c = load(map[string]string{"deepLibrary": "true", "enableNeverPlayed": "true"})
+	if !c.DeepLibrary || !c.MixEnabled("neverplayed") {
+		t.Fatalf("deep %v, never played %v, want both on", c.DeepLibrary, c.MixEnabled("neverplayed"))
+	}
+	// The old comma separated key lists the mixes that existed when it was
+	// the only way; it does not switch a new mix on by naming nothing.
+	c = load(map[string]string{"enabledMixes": "morning,newmusic"})
+	if c.MixEnabled("neverplayed") {
+		t.Fatal("enabledMixes switched Never Played on")
+	}
+}

@@ -44,6 +44,7 @@ Up to 23 playlists, every one of them optional.
 | On Repeat | What you have been playing over and over lately |
 | Your Essentials | Your most played of all time |
 | Weekly Discovery | Music you own, played once or twice, then forgot |
+| Never Played | Songs you own and have never played, a different pick each day. Off unless you switch it on (0.9.35) |
 | Genre Radio 1 to 3 | Your strongest genres, ranked by what you play |
 | Artist Radio 1 to 5 | Everything you have by each of your top artists |
 | Daily Mix 1 to 3 | Built around a different anchor artist each: the anchor and the two artists closest to it in genre, 6 tracks each in a 30 track mix, plus other artists from the same genres |
@@ -387,6 +388,26 @@ you asked for; the numbering stays 1, 2, 3 with no gaps. If you lower a number,
 the playlists above it stay in your library and stop being refreshed, because
 the plugin never deletes a playlist. Delete them by hand if you do not want
 them. To switch a family off altogether, use its switch.
+
+### Deep library and Never Played (0.9.35)
+
+The mixes draw from a candidate pool, not from the whole library: everything
+you starred, plus the songs on your 100 newest, 100 most played and 100 most
+recently played albums. That is the music you care about and it is cheap to
+read, but on a large library most albums are never in it. Two switches reach
+further, both **off by default**:
+
+| Switch | Key | What it does |
+|---|---|---|
+| Deep library | `deepLibrary` | Each Genre Radio and each decade mix is topped up from the whole library: one `getRandomSongs` request per mix, asked for by genre or by the decade's years. The songs you play still lead, the rest of the mix is no longer limited to the pool. A decade under "Decades: always include" is fetched before the decades are ranked, so a decade you own but have not played lately can fill a mix and take its weekly place. |
+| Never Played | `enableNeverPlayed` | One more playlist, "Never Played": songs you own with no play at all, a different pick each day. It looks through 500 random songs of the whole library per run on top of the pool. |
+
+Both respect "Draw mixes only from these libraries", the three "never in a mix"
+fields and "Most tracks from one artist". With Deep library on, the lower part
+of a Genre Radio or decade mix changes from day to day, because the library
+answers a random request differently each time. The Genre Radios themselves are
+still your most played genres; Deep library widens what is inside them, not
+which genres they are.
 
 ### Choosing your decades
 

@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/nenadjokic/navibeat-mixes/internal/mixes"
 )
 
 // stepPacer says the budget is spent after a fixed number of pages, so a test
@@ -230,5 +232,30 @@ func TestSongReadsOneTrackForTheNeverLists(t *testing.T) {
 	}
 	if _, err := c.Song("gone"); err == nil {
 		t.Fatal("a missing song should be an error")
+	}
+}
+
+// #503931: what a "Deep library" fetch brought back is parked with the pool.
+// getRandomSongs answers differently every time, and a run that continues in
+// a second host call rebuilds its plan there; with a fresh answer the second
+// call could pick other decades than the first one wrote.
+func TestPoolParksTheDeepLibraryFetches(t *testing.T) {
+	p := &Pool{Key: "k", Complete: true}
+	if _, ok := p.ExtraTracks("decade:1960"); ok {
+		t.Fatal("an empty pool claimed to hold a fetch")
+	}
+	p.SetExtra("decade:1960", []mixes.Track{{ID: "x1", Artist: "A", Year: 1964, Rating: 3, Genres: []string{"Soul"}}})
+	p.SetExtra("genre:Jazz", nil)
+	back := DecodePool(p.Encode(), "k")
+	got, ok := back.ExtraTracks("decade:1960")
+	if !ok || len(got) != 1 || got[0].ID != "x1" || got[0].Year != 1964 || got[0].Rating != 3 || !got[0].HasGenre("Soul") {
+		t.Fatalf("got %+v (ok %v)", got, ok)
+	}
+	// A fetch that came back empty is remembered as empty, not asked again.
+	if got, ok := back.ExtraTracks("genre:Jazz"); !ok || len(got) != 0 {
+		t.Fatalf("empty fetch: got %v (ok %v)", got, ok)
+	}
+	if _, ok := back.ExtraTracks("genre:Rock"); ok {
+		t.Fatal("a fetch that was never made was found")
 	}
 }

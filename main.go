@@ -82,6 +82,10 @@ const (
 	// The server's offset from UTC in minutes, learned from the daily run
 	// (see learnClock). Absent until the first daily run after 0.9.35.
 	clockKey = "clock:offset"
+	// How many songs a "Deep library" top-up asks the server for, per genre
+	// or decade. Well above the largest mix (200), so the per-artist cap has
+	// enough different artists to choose from.
+	deepTopUp = 300
 	// The local hour the daily schedule is registered for.
 	refreshHour = 4
 )
@@ -691,6 +695,45 @@ func generateForUser(cfg config.Config, username string, ledger *resume.Ledger, 
 		"NaviBeat Mixes: music you own, played once or twice, and then forgot.", "discovery",
 		mixes.BuildDiscovery(tracks, now, 90*24*time.Hour, cfg.MixSize, cfg.MaxPerArtist))
 
+	// "Deep library" (#503931): the fetches that reach past the candidate
+	// pool. Each is one getRandomSongs call, made only for a mix that is
+	// switched on, and the songs go through the
+	// same "never in a mix" and genre denylist rules as the pool. A failed
+	// call is logged and the mix is built from the pool alone, as it is with
+	// the switch off.
+	//
+	// The answer is parked with the pool (library.Pool.SetExtra): the fetch
+	// is random, and a run that continues in a second call must plan from
+	// the same songs the first call planned from.
+	deepFetched := false
+	deep := func(what, key string, opts library.RandomOptions) []mixes.Track {
+		extra, parked := pool.ExtraTracks(key)
+		if !parked {
+			opts.MusicFolderIDs = cfg.Libraries
+			var err error
+			if extra, err = client.RandomSongs(opts); err != nil {
+				logf("user %s: could not reach the wider library for %s, building it from the usual candidates: %v", username, what, err)
+				return nil
+			}
+			pool.SetExtra(key, extra)
+			deepFetched = true
+		}
+		// A threshold of 1 strips only the denylisted genres: the "covers
+		// most of the library" rule was already judged on the pool, and a
+		// fetch asked for by genre is that genre on every track by design.
+		return mixes.FilterGenres(mixes.ApplyNever(extra, never), cfg.GenreDenylist, 1)
+	}
+
+	// Never Played, off unless switched on. The pool reaches only the newest,
+	// most played and most recently played albums, so the songs nobody ever
+	// played are mostly outside it and one wide random fetch brings them in.
+	if cfg.MixEnabled("neverplayed") {
+		source := mixes.Merge(tracks, deep("Never Played", "neverplayed", library.RandomOptions{Size: library.MaxRandomSongs}))
+		add("neverplayed", "Never Played", string(mixes.NeverPlayed),
+			"NaviBeat Mixes: songs you own and have never played.", "neverplayed",
+			mixes.BuildNeverPlayed(source, mixes.DayIndex(now), cfg.MixSize, cfg.MaxPerArtist))
+	}
+
 	// Numbered mixes. The NUMBER (the slot) is the identity and the subject goes
 	// in the description, so by default the name does not change when the
 	// ranking does. A {subject} template changes that on purpose: the playlist
@@ -708,9 +751,16 @@ func generateForUser(cfg config.Config, username string, ledger *resume.Ledger, 
 	// How many of each is a setting since 0.9.35 (defaults 3, 5, 3 and 2,
 	// the old constants), and the pool behind each grows with it.
 	for i, g := range mixes.Rotate(mixes.TopGenresOwning(tracks, cfg.GenrePoolSize(), minMixSize, cfg.MaxPerArtist), week, cfg.GenreRadioCount) {
-		addSubject("genreradio", "genreradio", g, "Genre Radio "+strconv.Itoa(i+1), mixes.NumberedSlot(mixes.GenreRadio, i+1),
+		slot := mixes.NumberedSlot(mixes.GenreRadio, i+1)
+		source := tracks
+		if cfg.DeepLibrary && cfg.MixEnabled("genreradio") {
+			// The songs the listener plays still lead (they score higher);
+			// the top-up fills the rest of the radio from the whole genre.
+			source = mixes.Merge(tracks, deep("Genre Radio "+strconv.Itoa(i+1), "genre:"+g, library.RandomOptions{Genre: g, Size: deepTopUp}))
+		}
+		addSubject("genreradio", "genreradio", g, "Genre Radio "+strconv.Itoa(i+1), slot,
 			naming.Sentence("genreradio", g),
-			mixes.BuildForGenre(tracks, g, cfg.MixSize, cfg.MaxPerArtist))
+			mixes.BuildForGenre(source, g, cfg.MixSize, cfg.MaxPerArtist))
 	}
 	// The 20 are the artists that can actually FILL an Artist Radio: an artist
 	// with fewer than minMixSize tracks in the pool would be numbered, then
@@ -741,12 +791,37 @@ func generateForUser(cfg config.Config, username string, ledger *resume.Ledger, 
 	// cannot fill a mix must not take a rotation slot it will then leave empty.
 	// The listener's always and never lists (navibeat-mixes#20) shape the
 	// pool; with both empty it is the top 6 exactly as before.
-	decades := mixes.DecadePool(tracks, cfg.DecadePoolSize(), minMixSize, cfg.MaxPerArtist, cfg.DecadesIncludeFor(username), cfg.DecadesExcludeFor(username))
+	//
+	// With "Deep library" on, a decade on the always list is fetched from the
+	// whole library BEFORE the pool is ranked, so a decade the listener owns
+	// but has not played lately can fill a mix and take its place
+	// (navibeat-mixes#20: "this leaves many decades excluded"). Then each
+	// decade picked for the week is topped up the same way.
+	deepDecades := cfg.DeepLibrary && cfg.MixEnabled("decade")
+	decadeTracks := tracks
+	fetchedDecade := map[int]bool{}
+	deepDecade := func(d int) {
+		if fetchedDecade[d] {
+			return
+		}
+		fetchedDecade[d] = true
+		label := strconv.Itoa(d) + "s"
+		decadeTracks = mixes.Merge(decadeTracks, deep("the "+label, "decade:"+strconv.Itoa(d), library.RandomOptions{FromYear: d, ToYear: d + 9, Size: deepTopUp}))
+	}
+	if deepDecades {
+		for _, d := range cfg.DecadesIncludeFor(username) {
+			deepDecade(d)
+		}
+	}
+	decades := mixes.DecadePool(decadeTracks, cfg.DecadePoolSize(), minMixSize, cfg.MaxPerArtist, cfg.DecadesIncludeFor(username), cfg.DecadesExcludeFor(username))
 	for _, d := range mixes.Rotate(decades, week, cfg.DecadeCount) {
+		if deepDecades {
+			deepDecade(d)
+		}
 		label := strconv.Itoa(d) + "s"
 		addSubject("decade", "decade", label, label, "decade-"+strconv.Itoa(d),
 			naming.Sentence("decade", label),
-			mixes.BuildForDecade(tracks, d, cfg.MixSize, cfg.MaxPerArtist))
+			mixes.BuildForDecade(decadeTracks, d, cfg.MixSize, cfg.MaxPerArtist))
 	}
 
 	// Wrapped <year> is that calendar year and nothing else (#503931). The
@@ -827,7 +902,7 @@ func generateForUser(cfg config.Config, username string, ledger *resume.Ledger, 
 			// The pool is complete, so it is parked as it stands: the next
 			// call decodes it from the kvstore instead of spending three
 			// hundred Subsonic calls to fetch the same thing again.
-			if !loadedComplete {
+			if !loadedComplete || deepFetched {
 				parkPool(username, pool)
 			}
 			ledger.Advance(username, progress())

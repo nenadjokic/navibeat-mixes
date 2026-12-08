@@ -752,6 +752,18 @@
           "minimum": 1,
           "maximum": 6,
           "description": "How many decades get a mix each week. They rotate over a pool three times this size (never under 6 decades), which the two fields below can steer."
+        },
+        "enableNeverPlayed": {
+          "type": "boolean",
+          "title": "Never Played",
+          "default": false,
+          "description": "OFF by default. A mix of songs you own and have never played, a different pick every day. It looks through the whole library with one extra request per run, not only the albums the other mixes draw from."
+        },
+        "deepLibrary": {
+          "type": "boolean",
+          "title": "Deep library: fill Genre Radios and decade mixes from the whole library",
+          "default": false,
+          "description": "OFF by default. The mixes normally draw from your favourites and your newest, most played and most recently played albums. With this on, each Genre Radio and each decade mix is topped up with songs from your whole library (one extra request per mix), so they hold more than what you already play, and a decade you listed under \"Decades: always include\" can fill a mix even when you have not played it lately. The songs you play still come first."
         }
       }
     },
@@ -842,6 +854,10 @@
             },
             {
               "type": "Control",
+              "scope": "#/properties/enableNeverPlayed"
+            },
+            {
+              "type": "Control",
               "scope": "#/properties/enableGenreRadio"
             },
             {
@@ -879,6 +895,10 @@
             {
               "type": "Control",
               "scope": "#/properties/decadesExclude"
+            },
+            {
+              "type": "Control",
+              "scope": "#/properties/deepLibrary"
             }
           ]
         },

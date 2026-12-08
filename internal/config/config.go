@@ -122,6 +122,11 @@ type Config struct {
 	ArtistRadioCount int
 	GenreRadioCount  int
 	DecadeCount      int
+	// DeepLibrary (#503931) lets the genre and decade mixes top themselves up
+	// from the whole library with one getRandomSongs call each, instead of
+	// drawing only from the candidate pool. OFF BY DEFAULT: it changes what
+	// those mixes contain, so it is a choice.
+	DeepLibrary bool
 	// WrappedSharing opts in to sending an aggregate recap for a shareable
 	// link. Off unless the user turns it on, and it is the ONLY thing in this
 	// plugin that can send anything anywhere.
@@ -481,6 +486,9 @@ func Load(get Getter) Config {
 	if v := strings.TrimSpace(get("enabledMixes")); v != "" {
 		c.EnabledMixes = splitList(v)
 	}
+	if strings.EqualFold(strings.TrimSpace(get("deepLibrary")), "true") {
+		c.DeepLibrary = true
+	}
 	// Deliberately strict: only an explicit "true" enables it. A typo must
 	// leave sharing off, never on.
 	if strings.EqualFold(strings.TrimSpace(get("wrappedSharing")), "true") {
@@ -515,6 +523,11 @@ func Load(get Getter) Config {
 		}
 		c.MixSwitches[m.key] = strings.EqualFold(v, "true")
 	}
+	// Never Played (#503931) is the one mix that is OFF unless switched on.
+	// Every other mix is on when its switch was never touched, and so is any
+	// key MixEnabled does not know, so this one is given an explicit answer
+	// here rather than left absent.
+	c.MixSwitches["neverplayed"] = strings.EqualFold(strings.TrimSpace(get("enableNeverPlayed")), "true")
 	// How clients should draw the mixes. An unrecognised value is ignored
 	// rather than written to the wire: a typo here would otherwise reach every
 	// client as an instruction none of them understand.

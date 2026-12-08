@@ -125,6 +125,10 @@ type envelope struct {
 				ID string `json:"id"`
 			} `json:"album"`
 		} `json:"artist"`
+		// RandomSongs is the getRandomSongs answer (random.go).
+		RandomSongs struct {
+			Song []song `json:"song"`
+		} `json:"randomSongs"`
 		SearchResult3 struct {
 			Song []song `json:"song"`
 		} `json:"searchResult3"`
