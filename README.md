@@ -69,7 +69,7 @@ The playlist you pinned is still that playlist. Only what is inside it changed.
 
 ### Playlist names do not follow the content
 
-This matters more than it sounds. A playlist called "Artist Radio 1: LINKIN
+A playlist called "Artist Radio 1: LINKIN
 PARK" gets a new name the day your listening shifts, which creates a **new**
 playlist and orphans the old one. That is why servers running some playlist
 plugins need a cleanup script on a cron.
@@ -661,8 +661,8 @@ the run does not go back to the big one and get killed again. If even the
 smallest bite is killed, the plugin says so in one line and stops asking for
 continuations until the next daily run, rather than adding load to a machine
 that has already shown it cannot serve the call. `budgetSeconds` still cannot
-go below 3 or above 25, and on a machine like that it is not the knob that
-matters.
+go below 3 or above 25, and on a machine like that it is not the knob to
+turn.
 
 ### Why the genre threshold exists
 
