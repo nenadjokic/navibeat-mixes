@@ -39,10 +39,9 @@ import (
 )
 
 const (
+	// The daily run. Its hour is the "Refresh hour" setting, 04:00 unless
+	// changed (config.RefreshCron).
 	scheduleID = "navibeat-mixes-daily"
-	// 04:00 server time: after the listening day is over and before anyone is
-	// awake to watch playlists rearrange themselves under them.
-	scheduleCron = "0 4 * * *"
 
 	// How many albums to pull per list when assembling the candidate pool.
 	albumPages = 100
@@ -86,8 +85,6 @@ const (
 	// or decade. Well above the largest mix (200), so the per-artist cap has
 	// enough different artists to choose from.
 	deepTopUp = 300
-	// The local hour the daily schedule is registered for.
-	refreshHour = 4
 )
 
 // The server's wall clock.
@@ -177,7 +174,10 @@ var (
 // work runs under the budget and the continuation chain like every other run.
 func (p *plugin) OnInit() error {
 	loadClock()
-	if _, err := host.SchedulerScheduleRecurring(scheduleCron, "generate", scheduleID); err != nil {
+	// Saving the settings reloads the plugin, so a changed refresh hour is
+	// registered here with no restart.
+	cfg := config.Load(func(key string) string { v, _ := pdk.GetConfig(key); return v })
+	if _, err := host.SchedulerScheduleRecurring(cfg.RefreshCron(), "generate", scheduleID); err != nil {
 		logf("could not register the daily schedule: %v", err)
 	}
 	if _, err := host.SchedulerScheduleRecurring(controlCron, "control", controlScheduleID); err != nil {
@@ -279,7 +279,8 @@ func (p *plugin) OnCallback(req scheduler.SchedulerCallbackRequest) error {
 	// a load and the control poll all fire at times that say nothing about
 	// the server's clock.
 	if req.ScheduleID == scheduleID {
-		learnClock(refreshHour)
+		cfg := config.Load(func(key string) string { v, _ := pdk.GetConfig(key); return v })
+		learnClock(cfg.RefreshHour)
 	}
 	if req.Payload == "control" {
 		return pollControl()

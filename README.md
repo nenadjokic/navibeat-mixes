@@ -214,7 +214,8 @@ its name is in "Build mixes only for these accounts". Saving that card reloads t
 | `http` | Only if you switch on Wrapped sharing (off by default), and only to navibeat.app |
 | `scrobbleRetriever` | 0.64 file only: On Repeat counts your plays of the last 30 days from Navidrome's own play history, Wrapped counts your plays since 1 January, the time-of-day mixes start from your last year of plays, and [personal similar songs](#personal-similar-songs-0934-navidrome-0650-or-newer) reads the last 180 days |
 
-Your mixes appear within a minute of enabling it, and refresh at 04:00 daily.
+Your mixes appear within a minute of enabling it, and refresh at 04:00 daily
+(your server's time; "Refresh hour" under Tuning moves it, 0.9.35).
 
 > **If nothing appears after an upgrade:** Navidrome disables a plugin whenever
 > its file changes, because the new version may declare different permissions.
@@ -320,7 +321,7 @@ files, no restart. Six groups:
 | Never in a mix | Artists, genres and low rated songs that stay out of every mix |
 | Which mixes to build | A switch per mix, so you can turn off any you do not want, what New Music counts as new, and which decades always or never get a decade mix |
 | Names | Rename any mix, so they can speak your language |
-| Tuning | Rediscover age, how soon mixes become time-aware, genre filtering, seconds of work per call |
+| Tuning | Rediscover age, how soon mixes become time-aware, the hour of the daily refresh, genre filtering, seconds of work per call |
 | Sharing | Wrapped sharing, off by default |
 
 Every field has a default that works on a server nobody has touched, so you can

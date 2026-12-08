@@ -764,6 +764,14 @@
           "title": "Deep library: fill Genre Radios and decade mixes from the whole library",
           "default": false,
           "description": "OFF by default. The mixes normally draw from your favourites and your newest, most played and most recently played albums. With this on, each Genre Radio and each decade mix is topped up with songs from your whole library (one extra request per mix), so they hold more than what you already play, and a decade you listed under \"Decades: always include\" can fill a mix even when you have not played it lately. The songs you play still come first."
+        },
+        "refreshHour": {
+          "type": "integer",
+          "title": "Refresh hour",
+          "default": 4,
+          "minimum": 0,
+          "maximum": 23,
+          "description": "The hour of the day, 0 to 23 on your server's clock, at which the mixes are rebuilt. 4 is 04:00, which is when they were always rebuilt. Pick another hour if you are usually listening then. Applies as soon as you save."
         }
       }
     },
@@ -969,6 +977,10 @@
             {
               "type": "Control",
               "scope": "#/properties/minEventsForAffinity"
+            },
+            {
+              "type": "Control",
+              "scope": "#/properties/refreshHour"
             },
             {
               "type": "Control",

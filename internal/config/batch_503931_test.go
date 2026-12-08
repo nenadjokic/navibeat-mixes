@@ -118,3 +118,21 @@ func TestDeepLibraryAndNeverPlayedAreOffByDefault(t *testing.T) {
 		t.Fatal("enabledMixes switched Never Played on")
 	}
 }
+
+// The daily refresh hour. 04:00 is what it always was.
+func TestRefreshHour(t *testing.T) {
+	c := load(nil)
+	if c.RefreshHour != 4 || c.RefreshCron() != "0 4 * * *" {
+		t.Fatalf("default = %d %q, want 4 and the old cron line", c.RefreshHour, c.RefreshCron())
+	}
+	// Midnight is hour 0 and is a real choice, not "unset".
+	for in, want := range map[string]int{"0": 0, "23": 23, " 13 ": 13, "24": 4, "-1": 4, "x": 4, "": 4, "4.5": 4} {
+		c := load(map[string]string{"refreshHour": in})
+		if c.RefreshHour != want {
+			t.Errorf("refreshHour %q = %d, want %d", in, c.RefreshHour, want)
+		}
+	}
+	if got := load(map[string]string{"refreshHour": "0"}).RefreshCron(); got != "0 0 * * *" {
+		t.Errorf("cron for midnight = %q", got)
+	}
+}

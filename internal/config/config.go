@@ -127,6 +127,12 @@ type Config struct {
 	// drawing only from the candidate pool. OFF BY DEFAULT: it changes what
 	// those mixes contain, so it is a choice.
 	DeepLibrary bool
+	// RefreshHour (#503931) is the hour of the day, 0 to 23 on the server's
+	// clock, at which the mixes are rebuilt. Default 4, which is when they
+	// were always rebuilt: after the listening day is over and before anyone
+	// is awake to watch playlists rearrange under them. Somebody who listens
+	// through the night wants another hour.
+	RefreshHour int
 	// WrappedSharing opts in to sending an aggregate recap for a shareable
 	// link. Off unless the user turns it on, and it is the ONLY thing in this
 	// plugin that can send anything anywhere.
@@ -283,6 +289,7 @@ func Defaults() Config {
 	return Config{
 		Prefix:               "\U0001F7E0 ", // large orange circle, the NaviBeat brand colour
 		MixSize:              30,
+		RefreshHour:          4,
 		DailyMixCount:        3,
 		ArtistRadioCount:     5,
 		GenreRadioCount:      3,
@@ -460,6 +467,10 @@ func Load(get Getter) Config {
 	if v := strings.TrimSpace(get("decadesExclude")); v != "" {
 		c.DecadesExclude, c.DecadesExcludeByUser = parseDecadeRules(v)
 	}
+	// 0 is midnight and a real choice, so this cannot go through positiveInt.
+	if n, err := strconv.Atoi(strings.TrimSpace(get("refreshHour"))); err == nil && n >= 0 && n <= 23 {
+		c.RefreshHour = n
+	}
 	c.DailyMixCount = countSetting(get("dailyMixCount"), c.DailyMixCount, MaxDailyMixes)
 	c.ArtistRadioCount = countSetting(get("artistRadioCount"), c.ArtistRadioCount, MaxArtistRadios)
 	c.GenreRadioCount = countSetting(get("genreRadioCount"), c.GenreRadioCount, MaxGenreRadios)
@@ -627,6 +638,12 @@ func atLeast(floor, n int) int {
 		return floor
 	}
 	return n
+}
+
+// RefreshCron is the cron line of the daily run: minute 0 of RefreshHour,
+// every day, read by Navidrome's scheduler on the server's local time.
+func (c Config) RefreshCron() string {
+	return "0 " + strconv.Itoa(c.RefreshHour) + " * * *"
 }
 
 // MaxSkipRating is the most "skip songs rated at or below" takes.
