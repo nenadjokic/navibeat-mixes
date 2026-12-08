@@ -136,3 +136,26 @@ func TestRefreshHour(t *testing.T) {
 		t.Errorf("cron for midnight = %q", got)
 	}
 }
+
+// The smallest mix worth making. 10 is the floor that was a constant.
+func TestMinMixSize(t *testing.T) {
+	if got := load(nil).MinMixSize; got != 10 {
+		t.Fatalf("default = %d, want 10", got)
+	}
+	if got := load(map[string]string{"minMixSize": "5"}).MinMixSize; got != 5 {
+		t.Fatalf("5 = %d", got)
+	}
+	for _, in := range []string{"0", "-3", "x", ""} {
+		if got := load(map[string]string{"minMixSize": in}).MinMixSize; got != 10 {
+			t.Errorf("minMixSize %q = %d, want the default 10", in, got)
+		}
+	}
+	// A floor above the size of a mix would mean no mix can ever be written.
+	c := load(map[string]string{"minMixSize": "40", "mixSize": "25"})
+	if c.MinMixSize != 25 {
+		t.Fatalf("floor above the mix size = %d, want it lowered to 25", c.MinMixSize)
+	}
+	if got := load(map[string]string{"minMixSize": "500"}).MinMixSize; got != 30 {
+		t.Fatalf("floor above the default mix size = %d, want 30", got)
+	}
+}

@@ -133,6 +133,14 @@ type Config struct {
 	// is awake to watch playlists rearrange under them. Somebody who listens
 	// through the night wants another hour.
 	RefreshHour int
+	// MinMixSize (#503931) is the smallest mix worth making. A mix that
+	// selects fewer tracks is not written, and a genre, artist or decade that
+	// cannot reach it gets no numbered slot. Default 10, the constant it was:
+	// found on a real family server, where an account with almost no history
+	// produced four-track playlists that cluttered the admin's view of the
+	// library. An owner of a small library may want 5. Never above MixSize,
+	// or no mix could be written at all.
+	MinMixSize int
 	// WrappedSharing opts in to sending an aggregate recap for a shareable
 	// link. Off unless the user turns it on, and it is the ONLY thing in this
 	// plugin that can send anything anywhere.
@@ -289,6 +297,7 @@ func Defaults() Config {
 	return Config{
 		Prefix:               "\U0001F7E0 ", // large orange circle, the NaviBeat brand colour
 		MixSize:              30,
+		MinMixSize:           10,
 		RefreshHour:          4,
 		DailyMixCount:        3,
 		ArtistRadioCount:     5,
@@ -466,6 +475,12 @@ func Load(get Getter) Config {
 	}
 	if v := strings.TrimSpace(get("decadesExclude")); v != "" {
 		c.DecadesExclude, c.DecadesExcludeByUser = parseDecadeRules(v)
+	}
+	if n, ok := positiveInt(get("minMixSize")); ok {
+		c.MinMixSize = n
+	}
+	if c.MinMixSize > c.MixSize {
+		c.MinMixSize = c.MixSize
 	}
 	// 0 is midnight and a real choice, so this cannot go through positiveInt.
 	if n, err := strconv.Atoi(strings.TrimSpace(get("refreshHour"))); err == nil && n >= 0 && n <= 23 {

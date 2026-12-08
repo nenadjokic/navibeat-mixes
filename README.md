@@ -327,7 +327,8 @@ files, no restart. Six groups:
 Every field has a default that works on a server nobody has touched, so you can
 install it and never open the settings at all.
 
-**If Rediscover comes out empty**, fewer than 10 tracks qualify. Rediscover takes
+**If Rediscover comes out empty**, fewer than 10 tracks qualify (or fewer than
+your "Smallest mix worth making"). Rediscover takes
 tracks you starred, or played 3 times or more, that you have not played for at
 least a month. When too few are that old it narrows the age by itself, down to
 one month, so a lower setting does not fill it. Starring more of your older
@@ -335,7 +336,11 @@ favourites does. The log says how many it found:
 `Rediscover has N tracks, under the 10 a mix needs, so it was left alone`.
 
 **A mix needs at least 10 tracks to be worth making**, so an account with very
-little listening history gets no playlists rather than a four track one.
+little listening history gets no playlists rather than a four track one. On a
+small library you can lower that floor: **"Smallest mix worth making"** in the
+Playlists group (`minMixSize`, default 10, from 3 to 50, 0.9.35). The same
+number decides whether a genre, an artist or a decade can have a playlist at
+all, so lowering it also brings more of those in.
 
 ### What New Music counts as new
 

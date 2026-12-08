@@ -772,6 +772,14 @@
           "minimum": 0,
           "maximum": 23,
           "description": "The hour of the day, 0 to 23 on your server's clock, at which the mixes are rebuilt. 4 is 04:00, which is when they were always rebuilt. Pick another hour if you are usually listening then. Applies as soon as you save."
+        },
+        "minMixSize": {
+          "type": "integer",
+          "title": "Smallest mix worth making",
+          "default": 10,
+          "minimum": 3,
+          "maximum": 50,
+          "description": "A mix that finds fewer songs than this is not written, and a genre, artist or decade that cannot reach it gets no playlist. 10 keeps a barely used account from filling up with four song playlists. Lower it on a small library. It is never taken higher than \"Tracks per mix\"."
         }
       }
     },
@@ -801,6 +809,10 @@
             {
               "type": "Control",
               "scope": "#/properties/mixSize"
+            },
+            {
+              "type": "Control",
+              "scope": "#/properties/minMixSize"
             },
             {
               "type": "Control",

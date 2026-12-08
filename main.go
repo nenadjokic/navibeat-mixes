@@ -48,14 +48,6 @@ const (
 	// Cap on stored per-track history, so state cannot grow without bound on
 	// a very large library.
 	histTrackCap = 5000
-	// A mix has to be worth opening. Below this, the user simply has not
-	// listened to enough for the plugin to say anything useful, and a four
-	// track "Morning mix" is not a mix, it is clutter with a name on it.
-	// Found on a real family server, where an account with almost no history
-	// produced four-track playlists that cluttered the admin's view of their
-	// own library.
-	minMixSize = 10
-
 	// The control playlist is polled far more often than mixes are generated,
 	// because a person who presses "re-roll" is standing there waiting.
 	controlScheduleID = "navibeat-mixes-control"
@@ -599,6 +591,10 @@ func generateForUser(cfg config.Config, username string, ledger *resume.Ledger, 
 		tracks = kept
 	}
 	tracks = mixes.FilterGenres(tracks, cfg.GenreDenylist, cfg.GenreNoiseThreshold)
+	// A mix has to be worth opening: under this many tracks it is not
+	// written, and a genre, artist or decade that cannot reach it gets no
+	// number. 10 unless "Smallest mix worth making" says otherwise.
+	minMixSize := cfg.MinMixSize
 
 	state := loadState(username)
 	seedFromHistory(username, state, tracks, cfg.MinEventsForAffinity, now)
@@ -653,7 +649,7 @@ func generateForUser(cfg config.Config, username string, ledger *resume.Ledger, 
 			MinPlayCount: 3,
 			Size:         cfg.MixSize,
 			RelaxFloor:   30 * 24 * time.Hour,
-			MinUseful:    minMixSize,
+			MinUseful:    cfg.MinMixSize,
 		}))
 
 	// The name is fixed here (no template applies to this mix) and the slot
@@ -1069,9 +1065,9 @@ const (
 // and an empty playlist reads as a bug even when the truth is only "not enough
 // data yet".
 func writeNamed(client *library.Client, cfg config.Config, name, legacy string, sel mixes.Selection, human, kind string, now time.Time, username string, extra string) writeOutcome {
-	if len(sel.TrackIDs) < minMixSize {
+	if len(sel.TrackIDs) < cfg.MinMixSize {
 		logf("user %s: %s has %d tracks, under the %d a mix needs, so it was left alone",
-			username, name, len(sel.TrackIDs), minMixSize)
+			username, name, len(sel.TrackIDs), cfg.MinMixSize)
 		return writeTooSmall
 	}
 	// Found by the (kind, slot) marker, not by name, so a changed prefix or a
