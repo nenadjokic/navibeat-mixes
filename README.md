@@ -310,11 +310,12 @@ one placeholder, `{subject}`:
 ## Configuration
 
 **Everything is a form field in Navidrome's own plugin settings.** No config
-files, no restart. Five groups:
+files, no restart. Six groups:
 
 | Group | What you can change |
 |---|---|
 | Playlists | The name prefix, which accounts get mixes, and how many tracks each mix holds |
+| Never in a mix | Artists, genres and low rated songs that stay out of every mix |
 | Which mixes to build | A switch per mix, so you can turn off any you do not want, what New Music counts as new, and which decades always or never get a decade mix |
 | Names | Rename any mix, so they can speak your language |
 | Tuning | Rediscover age, how soon mixes become time-aware, genre filtering, seconds of work per call |
@@ -396,6 +397,25 @@ Each decade has its own playlist, and the plugin never deletes one. A decade
 mix you already have for a decade you now exclude stays in your library and
 simply stops being refreshed, the same as a decade that rotates out for the
 week. Delete it by hand if you do not want it.
+
+### Never in a mix (0.9.35)
+
+Three optional fields in the **Never in a mix** group keep music out of every
+mix, and out of the plugin's [similar songs](#personal-similar-songs-0934-navidrome-0650-or-newer)
+answers. All three are empty by default, and then nothing changes.
+
+| Field | Key | Effect |
+|---|---|---|
+| Artists never in a mix | `neverArtists` | Comma separated artist names. Songs whose artist tag is one of them are left out. Upper and lower case do not matter; the name has to be the whole tag, so `Raffi` does not match `Raffi & Friends`. |
+| Genres never in a mix | `neverGenres` | Comma separated genres: `Audiobook, Children, Christmas`. A song that carries any of them, in any of its genre tags, is left out. |
+| Skip songs rated at or below this many stars | `skipRatedAtOrBelow` | `0` is off. `2` leaves out every song you rated 1 or 2 stars. Songs you never rated always stay. The rating is each account's own. |
+
+This is different from "Genres to ignore" under Tuning. That one keeps the
+songs and only stops treating the genre as a signal; these three remove the
+songs. The log says how many were left out for each account on each run.
+
+For similar songs the plugin looks each candidate song up (one `getSong` call
+per song) only when one of the three fields is filled in.
 
 ### On a server with more than one account
 

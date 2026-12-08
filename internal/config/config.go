@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nenadjokic/navibeat-mixes/internal/mixes"
 	"github.com/nenadjokic/navibeat-mixes/internal/naming"
 	"github.com/nenadjokic/navibeat-mixes/internal/resume"
 )
@@ -103,6 +104,15 @@ type Config struct {
 	// above; read them through DecadesIncludeFor / DecadesExcludeFor.
 	DecadesIncludeByUser map[string][]int
 	DecadesExcludeByUser map[string][]int
+	// NeverArtists, NeverGenres and SkipRatedAtOrBelow are "never in a mix"
+	// (#503931): tracks by these artists, in these genres, or rated by the
+	// user at or below this many stars are left out of every mix and of the
+	// plugin's similar-songs answers. EMPTY AND 0 MEAN NOTHING IS LEFT OUT,
+	// which is what every install did before the settings existed. Read them
+	// through Never().
+	NeverArtists       []string
+	NeverGenres        []string
+	SkipRatedAtOrBelow int
 	// WrappedSharing opts in to sending an aggregate recap for a shareable
 	// link. Off unless the user turns it on, and it is the ONLY thing in this
 	// plugin that can send anything anywhere.
@@ -432,6 +442,20 @@ func Load(get Getter) Config {
 	if v := strings.TrimSpace(get("decadesExclude")); v != "" {
 		c.DecadesExclude, c.DecadesExcludeByUser = parseDecadeRules(v)
 	}
+	if v := strings.TrimSpace(get("neverArtists")); v != "" {
+		c.NeverArtists = splitList(v)
+	}
+	if v := strings.TrimSpace(get("neverGenres")); v != "" {
+		c.NeverGenres = splitList(v)
+	}
+	// Clamped at MaxSkipRating: 5 would leave out every rated song, the five
+	// star ones included, which nobody means.
+	if n, ok := positiveInt(get("skipRatedAtOrBelow")); ok {
+		if n > MaxSkipRating {
+			n = MaxSkipRating
+		}
+		c.SkipRatedAtOrBelow = n
+	}
 	if v := strings.TrimSpace(get("genreNoiseThreshold")); v != "" {
 		if f, err := strconv.ParseFloat(v, 64); err == nil && f > 0 && f <= 1 {
 			c.GenreNoiseThreshold = f
@@ -517,6 +541,15 @@ func Load(get Getter) Config {
 		}
 	}
 	return c
+}
+
+// MaxSkipRating is the most "skip songs rated at or below" takes.
+const MaxSkipRating = 4
+
+// Never is the "never in a mix" choice in the shape the mixes package
+// applies it.
+func (c Config) Never() mixes.Never {
+	return mixes.Never{Artists: c.NeverArtists, Genres: c.NeverGenres, MaxRating: c.SkipRatedAtOrBelow}
 }
 
 // MixEnabled reports whether a mix key should be generated.

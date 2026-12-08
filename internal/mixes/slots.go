@@ -86,6 +86,10 @@ type Track struct {
 	// released order reads as "unknown" and sorts behind every known date.
 	Released time.Time
 	Starred  bool
+	// Rating is the user's own star rating, 1 to 5, from Subsonic's
+	// `userRating`. Zero when the song was never rated. Only the "skip songs
+	// rated at or below N stars" setting reads it (Never).
+	Rating int
 	// Duration is the track's length, from Subsonic's `duration`. Zero when
 	// unknown. Only On Repeat reads it, to dedup the server's play history
 	// with the collector's max(60s, duration) rule.

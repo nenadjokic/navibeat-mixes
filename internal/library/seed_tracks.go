@@ -1,6 +1,11 @@
 package library
 
-import "net/url"
+import (
+	"fmt"
+	"net/url"
+
+	"github.com/nenadjokic/navibeat-mixes/internal/mixes"
+)
 
 // AlbumTrackIDs returns the ids of the songs on one album, read with one
 // getAlbum call as the client's user. A personal similar-songs request for an
@@ -47,4 +52,26 @@ func (c *Client) ArtistTrackIDs(artistID string, maxAlbums int) ([]string, error
 		}
 	}
 	return ids, nil
+}
+
+// Song reads one song as the client's user: its artist, its genres and the
+// user's rating. A similar-songs answer is made of ids from the play history,
+// which carry none of that, so the "never in a mix" settings ask here, and
+// only when one of them is set.
+func (c *Client) Song(id string) (mixes.Track, error) {
+	env, err := c.do("getSong", url.Values{"id": {id}})
+	if err != nil {
+		return mixes.Track{}, err
+	}
+	s := env.Response.Song
+	if s.ID == "" {
+		return mixes.Track{}, fmt.Errorf("getSong: no song %s", id)
+	}
+	return mixes.Track{
+		ID:     s.ID,
+		Artist: s.Artist,
+		Genre:  s.Genre,
+		Genres: s.genreNames(),
+		Rating: s.UserRating,
+	}, nil
 }

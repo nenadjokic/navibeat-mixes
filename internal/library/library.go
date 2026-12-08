@@ -63,6 +63,10 @@ type song struct {
 	Played    string `json:"played"`
 	Starred   string `json:"starred"`
 	Duration  int    `json:"duration"`
+	// UserRating is this user's own star rating, 1 to 5, absent when the song
+	// was never rated. Navidrome fills it from the same annotation row as
+	// `starred` and `playCount`.
+	UserRating int `json:"userRating"`
 	// Created is when the file entered the library. Every Subsonic Child
 	// carries it and Navidrome always fills it in
 	// (server/subsonic/helpers.go, mediaFileCreatedAt), so New Music can rank
@@ -111,6 +115,9 @@ type envelope struct {
 			} `json:"musicFolder"`
 		} `json:"musicFolders"`
 		Album album `json:"album"`
+		// Song is the getSong answer, read for the "never in a mix" settings
+		// on a similar-songs answer (seed_tracks.go, Song).
+		Song song `json:"song"`
 		// Artist is the getArtist answer, read only for the album ids a
 		// personal similar-songs seed expands through (seed_tracks.go).
 		Artist struct {

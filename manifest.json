@@ -700,6 +700,26 @@
           "title": "Colour: Wrapped",
           "default": "",
           "description": "Six hex digits, for example F2A65A. Leave empty for the built-in colour."
+        },
+        "neverArtists": {
+          "type": "string",
+          "title": "Artists never in a mix",
+          "default": "",
+          "description": "Comma separated artist names, for example Raffi, The Wiggles. Their songs are left out of every mix and of the plugin's similar songs answers. The name must match the artist tag (upper and lower case do not matter). Leave empty and nothing is left out."
+        },
+        "neverGenres": {
+          "type": "string",
+          "title": "Genres never in a mix",
+          "default": "",
+          "description": "Comma separated genres, for example Audiobook, Children, Christmas. A song that carries any of them is left out of every mix and of the plugin's similar songs answers. This removes the songs; \"Genres to ignore\" under Tuning keeps them and only stops using the genre as a signal. Leave empty and nothing is left out."
+        },
+        "skipRatedAtOrBelow": {
+          "type": "integer",
+          "title": "Skip songs rated at or below this many stars",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 4,
+          "description": "0 is off. Set 2 and every song you gave 1 or 2 stars is left out of every mix and of the plugin's similar songs answers. Songs you never rated always stay."
         }
       }
     },
@@ -811,6 +831,24 @@
             {
               "type": "Control",
               "scope": "#/properties/decadesExclude"
+            }
+          ]
+        },
+        {
+          "type": "Group",
+          "label": "Never in a mix",
+          "elements": [
+            {
+              "type": "Control",
+              "scope": "#/properties/neverArtists"
+            },
+            {
+              "type": "Control",
+              "scope": "#/properties/neverGenres"
+            },
+            {
+              "type": "Control",
+              "scope": "#/properties/skipRatedAtOrBelow"
             }
           ]
         },

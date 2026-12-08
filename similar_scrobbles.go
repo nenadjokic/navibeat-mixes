@@ -44,6 +44,10 @@ const (
 	similarMaxPages = 2
 	// An artist seed reads at most this many of the artist's albums.
 	similarArtistAlbums = 20
+	// How many songs past the asked count are ranked when a "never in a mix"
+	// setting is on, so the ones it drops can be replaced by the next best.
+	// It also bounds the getSong calls of one request at count plus this.
+	similarNeverSpare = 30
 )
 
 func init() {
@@ -89,7 +93,8 @@ func personalSimilar(username, seedID string, count int, seedTracks func(*librar
 	if !cfg.BuildsFor(username) {
 		return nil
 	}
-	ids, err := seedTracks(library.New(host.SubsonicAPICall, username))
+	client := library.New(host.SubsonicAPICall, username)
+	ids, err := seedTracks(client)
 	if err != nil {
 		logf("user %s: similar songs could not read the seed %s: %v", username, seedID, err)
 		return nil
@@ -110,7 +115,21 @@ func personalSimilar(username, seedID string, count int, seedTracks func(*librar
 
 	opt := similar.Defaults
 	opt.Count = count
+	// "Never in a mix" applies here too (#503931). The ranking is made of
+	// ids from the play history, which say nothing about artist, genre or
+	// rating, so each kept song costs one getSong. Only when a setting is
+	// filled in: with all three empty this is the same path as before.
+	never := cfg.Never()
+	if !never.Empty() {
+		opt.Count = count + similarNeverSpare
+	}
 	ranked := similar.Rank(plays, seeds, opt)
+	if !never.Empty() {
+		ranked = similar.Keep(ranked, func(id string) bool {
+			t, err := client.Song(id)
+			return err == nil && never.Allows(t)
+		}, count, opt.MinSongs)
+	}
 	if len(ranked) == 0 {
 		return nil
 	}

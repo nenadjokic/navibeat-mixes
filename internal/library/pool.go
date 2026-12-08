@@ -62,7 +62,11 @@ type Pool struct {
 }
 
 // PoolFormat is the current stored shape of a Pool.
-const PoolFormat = 1
+//
+// 2 (0.9.35): tracks carry the user's rating. A pool parked without it would
+// read as "nothing is rated" and let through the songs the rating setting
+// exists to keep out.
+const PoolFormat = 2
 
 // poolTrack is one candidate in its stored form. Field names are one or two
 // letters because there are thousands of these in one value.
@@ -85,6 +89,8 @@ type poolTrack struct {
 	// existed decodes with 0, which the dedup rule reads as its 60 second
 	// floor, so PoolFormat did not need a bump.
 	Duration int `json:"du,omitempty"`
+	// The user's own star rating, 1 to 5, 0 when never rated.
+	Rating int `json:"ur,omitempty"`
 }
 
 func unix(t time.Time) int64 {
@@ -117,6 +123,7 @@ func (p *Pool) Tracks() []mixes.Track {
 			Released:   fromUnix(t.Released),
 			Starred:    t.Starred,
 			Duration:   time.Duration(t.Duration) * time.Second,
+			Rating:     t.Rating,
 		})
 	}
 	return out
@@ -312,6 +319,7 @@ func (c *Client) Assemble(opts CandidateOptions, p *Pool, pace Pacer) (*Pool, er
 				Precision:  exact,
 				Starred:    s.Starred != "",
 				Duration:   s.Duration,
+				Rating:     s.UserRating,
 			})
 		}
 	}

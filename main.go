@@ -584,6 +584,15 @@ func generateForUser(cfg config.Config, username string, ledger *resume.Ledger, 
 		ledger.MarkUserDone(username)
 		return true, nil
 	}
+	// "Never in a mix" (#503931) comes first, on the genres as tagged: the
+	// denylist below strips genres that carry no signal, and a genre somebody
+	// wants kept OUT must still be readable when this looks. With the three
+	// settings empty it returns the pool untouched.
+	never := cfg.Never()
+	if kept := mixes.ApplyNever(tracks, never); len(kept) != len(tracks) {
+		logf("user %s: %d of %d candidate tracks left out by the never in a mix settings", username, len(tracks)-len(kept), len(tracks))
+		tracks = kept
+	}
 	tracks = mixes.FilterGenres(tracks, cfg.GenreDenylist, cfg.GenreNoiseThreshold)
 
 	state := loadState(username)

@@ -2,6 +2,7 @@ package library
 
 import (
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -176,5 +177,58 @@ func TestPoolRoundTripKeepsWhatTheBuildersReadAndStaysSmall(t *testing.T) {
 	}
 	if DecodePool(big.Encode(), "run") == nil {
 		t.Fatal("the big pool did not survive its own round trip")
+	}
+}
+
+// #503931: the rating a user gave a song rides in the pool, so "skip songs
+// rated at or below N stars" can read it, and a pool parked by a build that
+// did not store it is refetched rather than read as all unrated.
+func TestPoolCarriesTheUserRating(t *testing.T) {
+	calls := func(uri string) (string, error) {
+		switch {
+		case strings.HasPrefix(uri, "getStarred2"):
+			return `{"subsonic-response":{"status":"ok","starred2":{"song":[{"id":"s1","userRating":2},{"id":"s2"}]}}}`, nil
+		default:
+			return `{"subsonic-response":{"status":"ok","albumList2":{}}}`, nil
+		}
+	}
+	p, err := New(calls, "u").Assemble(CandidateOptions{AlbumPages: 5}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Key = "k"
+	back := DecodePool(p.Encode(), "k")
+	if back == nil {
+		t.Fatal("the pool did not decode")
+	}
+	byID := map[string]int{}
+	for _, tr := range back.Tracks() {
+		byID[tr.ID] = tr.Rating
+	}
+	if byID["s1"] != 2 || byID["s2"] != 0 {
+		t.Fatalf("ratings = %v, want s1:2 s2:0", byID)
+	}
+	if PoolFormat < 2 {
+		t.Fatalf("PoolFormat = %d: a pool parked without ratings must not be read by this build", PoolFormat)
+	}
+}
+
+func TestSongReadsOneTrackForTheNeverLists(t *testing.T) {
+	calls := func(uri string) (string, error) {
+		if strings.HasPrefix(uri, "getSong") && strings.Contains(uri, "id=x1") {
+			return `{"subsonic-response":{"status":"ok","song":{"id":"x1","artist":"Raffi","genre":"Children","genres":[{"name":"Children"},{"name":"Folk"}],"userRating":1}}}`, nil
+		}
+		return `{"subsonic-response":{"status":"failed","error":{"code":70,"message":"not found"}}}`, nil
+	}
+	c := New(calls, "u")
+	tr, err := c.Song("x1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tr.ID != "x1" || tr.Artist != "Raffi" || tr.Rating != 1 || !tr.HasGenre("Folk") {
+		t.Fatalf("track = %+v", tr)
+	}
+	if _, err := c.Song("gone"); err == nil {
+		t.Fatal("a missing song should be an error")
 	}
 }
