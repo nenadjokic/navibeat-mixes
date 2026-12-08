@@ -587,6 +587,7 @@ func generateForUser(cfg config.Config, username string, ledger *resume.Ledger, 
 	tracks = mixes.FilterGenres(tracks, cfg.GenreDenylist, cfg.GenreNoiseThreshold)
 
 	state := loadState(username)
+	seedFromHistory(username, state, tracks, cfg.MinEventsForAffinity, now)
 
 	// Every mix is described in one place, so adding one is a line here rather
 	// than a new branch. The SLOT is fixed per entry and is what identifies the
@@ -856,6 +857,42 @@ func generateForUser(cfg config.Config, username string, ledger *resume.Ledger, 
 	deletePool(username)
 	ledger.MarkUserDone(username)
 	return true, nil
+}
+
+// seedFromHistory makes the time-of-day mixes personal on the first run
+// (#503931, issue #2). A listener the collector has seen fewer than
+// minEvents plays of is seeded, once, from Navidrome's own play history,
+// which on the 0.64 build is there to read and usually holds months. The
+// default build cannot read it (history_none.go) and is untouched.
+//
+// This is the one place the generator writes the listening record. It does
+// so because the seed has to be remembered: without the stored mark every
+// run would read a year of history again for every light listener.
+func seedFromHistory(username string, state *collector.State, tracks []mixes.Track, minEvents int, now time.Time) {
+	if !state.NeedsSeed(minEvents) {
+		return
+	}
+	plays, available, err := seedPlays(username, now)
+	if !available {
+		return
+	}
+	if err != nil {
+		// Not marked: the next run asks again.
+		logf("user %s: could not read the play history to seed the time-of-day mixes, they keep learning from live plays: %v", username, err)
+		return
+	}
+	durations := make(map[string]time.Duration, len(tracks))
+	for _, t := range tracks {
+		if t.Duration > 0 {
+			durations[t.ID] = t.Duration
+		}
+	}
+	seen := state.Events
+	state.Seed(plays, durations, now.Location())
+	state.Prune(histTrackCap)
+	saveState(username, state)
+	logf("user %s: time-of-day mixes seeded from Navidrome's play history, %d plays in the last year (the plugin itself had seen %d); they need %d to be personal",
+		username, state.Events, seen, minEvents)
 }
 
 // publishStyle writes the presentation style onto the control playlist, and is

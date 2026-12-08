@@ -12,6 +12,7 @@ package collector
 
 import (
 	"encoding/json"
+	"sort"
 	"time"
 
 	"github.com/nenadjokic/navibeat-mixes/internal/mixes"
@@ -52,6 +53,9 @@ type State struct {
 	// every server (internal/clock), and is what every state stored before
 	// 0.9.35 was counted in. See Rebucket.
 	Offset int `json:"offset,omitempty"`
+	// Seeded records that the server's play history has been read into this
+	// state once (see Seed), so it is never read a second time.
+	Seeded bool `json:"seeded,omitempty"`
 }
 
 // LegacyYear is the year every play belongs to in a state stored before the
@@ -113,6 +117,55 @@ func (s *State) Accept(e Event) bool {
 		s.YearPlays[e.TrackID]++
 	}
 	return true
+}
+
+// NeedsSeed reports whether this listener should be seeded from the server's
+// play history: the collector has seen fewer plays than the time-of-day mixes
+// need, and the history has not been read before.
+func (s *State) NeedsSeed(minEvents int) bool {
+	return !s.Seeded && s.Events < minEvents
+}
+
+// Seed fills the state from the server's own play history (#503931), so a
+// listener with months of plays in Navidrome gets personal time-of-day mixes
+// on the first run instead of after weeks of the collector watching.
+//
+// The plays go through Accept, oldest first, read on the server's clock
+// (loc), so they are bucketed and deduped by exactly the rule a live play is.
+// The history also holds whatever the collector itself saw, so the result
+// REPLACES the collector's counts rather than being added to them; it is
+// taken only when it knows more plays than the collector does, which is
+// every case but a server whose history is empty. Either way the state is
+// marked, so the read happens once.
+func (s *State) Seed(plays []mixes.Play, durations map[string]time.Duration, loc *time.Location) {
+	s.Seeded = true
+	sorted := make([]mixes.Play, 0, len(plays))
+	for _, p := range plays {
+		if p.TrackID != "" && !p.At.IsZero() {
+			sorted = append(sorted, p)
+		}
+	}
+	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].At.Before(sorted[j].At) })
+
+	fresh := NewState()
+	for _, p := range sorted {
+		fresh.Accept(Event{TrackID: p.TrackID, At: p.At.In(loc), Duration: durations[p.TrackID]})
+	}
+	if fresh.Events <= s.Events {
+		return
+	}
+	// Keep the newer dedup stamp per track, so a play the collector accepted
+	// a moment ago is not accepted again.
+	for id, at := range s.LastSeen {
+		if at > fresh.LastSeen[id] {
+			fresh.LastSeen[id] = at
+		}
+	}
+	s.Hours, s.Weekdays, s.Tracks = fresh.Hours, fresh.Weekdays, fresh.Tracks
+	s.Events, s.LastSeen = fresh.Events, fresh.LastSeen
+	if fresh.Year >= s.Year {
+		s.Year, s.YearPlays = fresh.Year, fresh.YearPlays
+	}
 }
 
 // Rebucket moves the stored counts onto the server's clock once its offset

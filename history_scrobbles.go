@@ -49,3 +49,45 @@ func readPlayHistory(username string, now time.Time, window time.Duration) *mixe
 	}, history.MaxPages)
 	return &mixes.PlayHistory{Plays: plays, Err: err}
 }
+
+// readRecentPlays reads the user's plays inside the window, newest first, at
+// most maxPages pages. Unlike On Repeat's read above, running
+// out of pages is not an error here: the newest plays are the ones read, and
+// they are a complete answer about recent listening.
+func readRecentPlays(username string, now time.Time, window time.Duration, maxPages int) ([]mixes.Play, error) {
+	from := now.Add(-window).Unix()
+	to := now.Unix()
+	opts := host.ScrobbleOptions{FromTimestamp: &from, ToTimestamp: &to, Descending: true, MaxItems: 5000}
+	var plays []mixes.Play
+	for page := 0; page < maxPages; page++ {
+		refs, next, err := host.ScrobbleRetrieverGetScrobbles(username, opts)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range refs {
+			plays = append(plays, mixes.Play{TrackID: r.MediaFileID, At: time.Unix(r.SubmissionTime, 0)})
+		}
+		if next == nil {
+			break
+		}
+		opts = *next
+	}
+	return plays, nil
+}
+
+const (
+	// How far back the time-of-day seed reads.
+	seedWindow = 365 * 24 * time.Hour
+	// At most this many pages of 5000, newest first: twenty thousand plays is
+	// far more than the mixes need to know when somebody listens to what, and
+	// the read stays a handful of host calls on the heaviest listener.
+	seedMaxPages = 4
+)
+
+// seedPlays is the play history the time-of-day mixes are seeded from on
+// their first run (#503931, collector.State.Seed). The second result says
+// whether this build can read a history at all.
+func seedPlays(username string, now time.Time) ([]mixes.Play, bool, error) {
+	plays, err := readRecentPlays(username, now, seedWindow, seedMaxPages)
+	return plays, true, err
+}

@@ -12,7 +12,6 @@ import (
 
 	"github.com/nenadjokic/navibeat-mixes/internal/config"
 	"github.com/nenadjokic/navibeat-mixes/internal/library"
-	"github.com/nenadjokic/navibeat-mixes/internal/mixes"
 	"github.com/nenadjokic/navibeat-mixes/internal/similar"
 )
 
@@ -124,29 +123,4 @@ func personalSimilar(username, seedID string, count int, seedTracks func(*librar
 		songs[i] = metadata.SongRef{ID: id}
 	}
 	return &metadata.SimilarSongsResponse{Songs: songs}
-}
-
-// readRecentPlays reads the user's plays inside the window, newest first, at
-// most maxPages pages. Unlike On Repeat's read (history_scrobbles.go), running
-// out of pages is not an error here: the newest plays are the ones read, and
-// they are a complete answer about recent listening.
-func readRecentPlays(username string, now time.Time, window time.Duration, maxPages int) ([]mixes.Play, error) {
-	from := now.Add(-window).Unix()
-	to := now.Unix()
-	opts := host.ScrobbleOptions{FromTimestamp: &from, ToTimestamp: &to, Descending: true, MaxItems: 5000}
-	var plays []mixes.Play
-	for page := 0; page < maxPages; page++ {
-		refs, next, err := host.ScrobbleRetrieverGetScrobbles(username, opts)
-		if err != nil {
-			return nil, err
-		}
-		for _, r := range refs {
-			plays = append(plays, mixes.Play{TrackID: r.MediaFileID, At: time.Unix(r.SubmissionTime, 0)})
-		}
-		if next == nil {
-			break
-		}
-		opts = *next
-	}
-	return plays, nil
 }

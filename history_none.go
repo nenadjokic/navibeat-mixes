@@ -21,3 +21,7 @@ import (
 // runtime check cannot catch that, so the call lives behind the `scrobbles`
 // build tag (history_scrobbles.go) and the default build keeps 0.63.x working.
 func readPlayHistory(string, time.Time, time.Duration) *mixes.PlayHistory { return nil }
+
+// seedPlays in the default build has no history to read, so the time-of-day
+// mixes learn from the plays the collector watches, as they always have.
+func seedPlays(string, time.Time) ([]mixes.Play, bool, error) { return nil, false, nil }

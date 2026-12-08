@@ -79,19 +79,23 @@ If you want the artist, genre or decade in the name, you can opt in, see
 **Rediscover works the day you install it.** Navidrome already tracks what you
 starred and when you last played each track, so there is nothing to wait for.
 
-**The time-of-day mixes need a few weeks.** This is not a limitation anyone
-chose. The Subsonic API exposes only a track's *last* play, never the
-individual plays, so there is no way to ask a server what you listen to at
-08:00. The plugin has to watch plays go past and build that picture itself.
+**The time-of-day mixes are personal on the first run on Navidrome 0.64.0 or
+newer (0.9.35).** Navidrome records every play in its scrobbles table, and from
+0.64.0 a plugin can read that table through the ScrobbleRetriever host service.
+The Navidrome 0.64 file reads the last year of your plays once, on the first
+run for each account the plugin has seen fewer than 150 plays of, and counts
+them by the hour you played them, with the same duplicate rule a live play
+gets. If that history holds 150 plays or more, Morning, Afternoon, Evening and
+Night are built from it straight away. The same file uses the history for On
+Repeat (your plays of the last 30 days instead of the all-time count) and for
+Wrapped (your plays since 1 January).
 
-**Navidrome 0.64.0 hands the plugin its own play history.** Navidrome records
-every play in its scrobbles table, and from 0.64.0 a plugin can read that table
-through the ScrobbleRetriever host service. The Navidrome 0.64 download uses it
-for On Repeat, which then ranks by how many times you played each song in the
-last 30 days instead of by its all-time play count. The time-of-day mixes still
-learn on their own by watching plays go past, so they still need the wait below.
-On Navidrome 0.63.x, use the default download: a server older than 0.64.0 cannot
-load the 0.64 file at all (see [Which file do I download?](#which-file-do-i-download)).
+**On Navidrome 0.63.x they need a few weeks.** This is not a limitation anyone
+chose. The Subsonic API exposes only a track's *last* play, never the
+individual plays, so there is no way to ask a 0.63 server what you listen to
+at 08:00. The plugin has to watch plays go past and build that picture itself.
+A server older than 0.64.0 cannot load the 0.64 file at all
+(see [Which file do I download?](#which-file-do-i-download)).
 
 **Wrapped is one calendar year (0.9.35).** "Wrapped 2026" holds your most played
 songs of 2026, and on 1 January a new "Wrapped 2027" starts empty and fills as
@@ -206,7 +210,7 @@ its name is in "Build mixes only for these accounts". Saving that card reloads t
 | `users` | Mixes are per user, and every Subsonic call needs a user |
 | `kvstore` | To remember when you listen to what |
 | `http` | Only if you switch on Wrapped sharing (off by default), and only to navibeat.app |
-| `scrobbleRetriever` | 0.64 file only: On Repeat counts your plays of the last 30 days from Navidrome's own play history, Wrapped counts your plays since 1 January, and [personal similar songs](#personal-similar-songs-0934-navidrome-0650-or-newer) reads the last 180 days |
+| `scrobbleRetriever` | 0.64 file only: On Repeat counts your plays of the last 30 days from Navidrome's own play history, Wrapped counts your plays since 1 January, the time-of-day mixes start from your last year of plays, and [personal similar songs](#personal-similar-songs-0934-navidrome-0650-or-newer) reads the last 180 days |
 
 Your mixes appear within a minute of enabling it, and refresh at 04:00 daily.
 
