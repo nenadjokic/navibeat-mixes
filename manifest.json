@@ -25,7 +25,7 @@
       ]
     },
     "scrobbleRetriever": {
-      "reason": "Reads Navidrome's own play history for two things: On Repeat counts how many times you played each song in the last 30 days, and similar songs (when you list the plugin in Agents) finds the songs you play near the one you asked about. Stays on your server."
+      "reason": "Reads Navidrome's own play history for three things: On Repeat counts how many times you played each song in the last 30 days, Wrapped counts your plays since 1 January, and similar songs (when you list the plugin in Agents) finds the songs you play near the one you asked about. Stays on your server."
     }
   },
   "config": {

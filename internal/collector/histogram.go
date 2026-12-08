@@ -39,7 +39,22 @@ type State struct {
 	Events int `json:"events"`
 	// LastSeen is the last accepted play per track, kept only for dedup.
 	LastSeen map[string]int64 `json:"lastSeen"`
+	// Year and YearPlays count accepted plays per track inside ONE calendar
+	// year, the newest one seen (#503931). Wrapped <year> is ranked by them.
+	// Tracks above has no year in it, so a recap built from it was every play
+	// since install under a name that says one year, and on 1 January a new
+	// "Wrapped 2027" would have been born holding all of 2026. The first play
+	// of a new year empties the counter.
+	Year      int            `json:"year,omitempty"`
+	YearPlays map[string]int `json:"yearPlays,omitempty"`
 }
+
+// LegacyYear is the year every play belongs to in a state stored before the
+// year counter existed. The plugin's first release was in July 2026 and the
+// counter shipped in December 2026, so a state without one holds 2026 and
+// nothing else. Unmarshal turns its totals into that year's count, which is
+// what keeps Wrapped 2026 whole across the upgrade.
+const LegacyYear = 2026
 
 // NewState returns an empty state with its maps ready.
 func NewState() *State {
@@ -82,7 +97,31 @@ func (s *State) Accept(e Event) bool {
 		s.Tracks[e.TrackID] = map[string]int{}
 	}
 	s.Tracks[e.TrackID][slot]++
+
+	// A play stamped with an earlier year than the counter holds was submitted
+	// late; it still counts above, and it is not this year's play.
+	if y := e.At.Year(); y >= s.Year {
+		if y > s.Year || s.YearPlays == nil {
+			s.Year = y
+			s.YearPlays = map[string]int{}
+		}
+		s.YearPlays[e.TrackID]++
+	}
 	return true
+}
+
+// PlaysInYear returns the accepted plays per track inside that calendar year.
+// Only the newest year seen is kept, so any other year is empty: a year
+// nothing was played in yet, or one the counter has already left behind.
+func (s *State) PlaysInYear(year int) map[string]int {
+	out := map[string]int{}
+	if year != s.Year {
+		return out
+	}
+	for id, n := range s.YearPlays {
+		out[id] = n
+	}
+	return out
 }
 
 // Affinity projects the stored counts into the shape the selection logic
@@ -145,6 +184,7 @@ func (s *State) Prune(cap int) {
 	for _, e := range all[cap:] {
 		delete(s.Tracks, e.id)
 		delete(s.LastSeen, e.id)
+		delete(s.YearPlays, e.id)
 	}
 }
 
@@ -168,6 +208,10 @@ func Unmarshal(data []byte) *State {
 	}
 	if s.LastSeen == nil {
 		s.LastSeen = map[string]int64{}
+	}
+	if s.Year == 0 && len(s.Tracks) > 0 {
+		s.Year = LegacyYear
+		s.YearPlays = s.TotalPlays()
 	}
 	return &s
 }

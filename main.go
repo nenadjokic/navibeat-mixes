@@ -658,14 +658,23 @@ func generateForUser(cfg config.Config, username string, ledger *resume.Ledger, 
 			mixes.BuildForDecade(tracks, d, cfg.MixSize, cfg.MaxPerArtist))
 	}
 
+	// Wrapped <year> is that calendar year and nothing else (#503931). The
+	// 0.64 build counts the plays since 1 January from the server's own
+	// history; the default build, or a read that failed, counts with the
+	// collector's per-year counter, which a new year starts empty.
 	if cfg.MixEnabled("wrapped") {
 		year := mixes.YearOf(now)
-		sel := mixes.BuildWrapped(tracks, mixes.WrappedOptions{
-			Plays: state.TotalPlays(), Size: cfg.MixSize, MaxPerArtist: cfg.MaxPerArtist,
+		from := time.Date(year, 1, 1, 0, 0, 0, 0, now.Location())
+		history := readPlayHistory(username, now, now.Sub(from))
+		if history != nil && history.Err != nil {
+			logf("user %s: Wrapped could not read the play history, counting with the plugin's own record of %d: %v", username, year, history.Err)
+		}
+		sel, human := mixes.PlanWrapped(mixes.WrappedInput{
+			Tracks: tracks, Year: year, From: from, Counted: state.PlaysInYear(year), History: history,
+			Size: cfg.MixSize, MaxPerArtist: cfg.MaxPerArtist,
 		})
-		sel.Slot = mixes.Slot(mixes.WrappedSlot(year))
 		plan = append(plan, entry{"wrapped", cfg.Prefix + mixes.WrappedName(year), cfg.Prefix + mixes.WrappedName(year), mixes.WrappedSlot(year),
-			"NaviBeat Mixes: your most played, since the plugin was installed. Grows through the year.", "wrapped", sel, ""})
+			human, "wrapped", sel, ""})
 	}
 
 	affinity := state.Affinity()

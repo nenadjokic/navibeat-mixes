@@ -48,7 +48,7 @@ Up to 23 playlists, every one of them optional.
 | Artist Radio 1 to 5 | Everything you have by each of your top artists |
 | Daily Mix 1 to 3 | Built around a different anchor artist each: the anchor and the two artists closest to it in genre, 6 tracks each in a 30 track mix, plus other artists from the same genres |
 | Decade mixes | Your strongest decades, for example 1990s |
-| Wrapped 2026 | Your most played since the plugin was installed |
+| Wrapped 2026 | Your most played songs of the year. A new year starts a new, empty Wrapped; last year's stays on the shelf |
 | Blend: you + someone | For pairs of accounts you name: songs you both play first, then each of your favourites in turn (0.9.30) |
 
 ### The contents rotate weekly; the names are fixed unless you ask otherwise
@@ -92,6 +92,15 @@ last 30 days instead of by its all-time play count. The time-of-day mixes still
 learn on their own by watching plays go past, so they still need the wait below.
 On Navidrome 0.63.x, use the default download: a server older than 0.64.0 cannot
 load the 0.64 file at all (see [Which file do I download?](#which-file-do-i-download)).
+
+**Wrapped is one calendar year (0.9.35).** "Wrapped 2026" holds your most played
+songs of 2026, and on 1 January a new "Wrapped 2027" starts empty and fills as
+you listen, while last year's playlist stays where it is. The Navidrome 0.64
+file counts from Navidrome's own play history, so the year is complete even
+when the plugin was installed in November. The default file counts with its own
+record, which starts on the day the plugin was installed. Before 0.9.35 the
+count never reset, so a new year's Wrapped would have started with last year's
+plays in it.
 
 Until it has enough (150 plays by default), the mixes are built from your most
 played music instead, and **each playlist says so in its own description**.
@@ -176,7 +185,7 @@ its name is in "Build mixes only for these accounts". Saving that card reloads t
 | `users` | Mixes are per user, and every Subsonic call needs a user |
 | `kvstore` | To remember when you listen to what |
 | `http` | Only if you switch on Wrapped sharing (off by default), and only to navibeat.app |
-| `scrobbleRetriever` | 0.64 file only: On Repeat counts your plays of the last 30 days from Navidrome's own play history, and [personal similar songs](#personal-similar-songs-0934-navidrome-0650-or-newer) reads the last 180 days |
+| `scrobbleRetriever` | 0.64 file only: On Repeat counts your plays of the last 30 days from Navidrome's own play history, Wrapped counts your plays since 1 January, and [personal similar songs](#personal-similar-songs-0934-navidrome-0650-or-newer) reads the last 180 days |
 
 Your mixes appear within a minute of enabling it, and refresh at 04:00 daily.
 
@@ -394,7 +403,7 @@ play: the songs you both play come first, then one favourite from each of you
 in turn. Leave the field empty and no Blend is written, which is what every
 install did before this setting existed.
 
-The history is the plugin's own listening clock, the same one Wrapped reads, so
+The history is the plugin's own listening clock, so
 it covers what each of you played since the plugin was installed. Each person
 needs at least 10 different songs in it, or the log says the Blend was skipped.
 A copy only ever holds tracks its owner's account can see.
