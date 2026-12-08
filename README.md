@@ -191,7 +191,7 @@ Only a server still on Navidrome 0.63 needs the other file:
 | 0.64.0 or newer | `navibeat-mixes.ndp` | No |
 | 0.63.1 to 0.63.x | `navibeat-mixes-navidrome-0.63.ndp` | Yes, save it as `navibeat-mixes.ndp` |
 
-> **Changed in 0.9.35, and it matters if you are on Navidrome 0.63.** Up to
+> **Changed in 0.9.35. Read this if you are on Navidrome 0.63.** Up to
 > 0.9.34 `navibeat-mixes.ndp` was the file for 0.63 and the newer servers had
 > to rename a file called `navibeat-mixes-navidrome-0.64.ndp`. The names are
 > now the other way round, because four downloads in five were the file that
