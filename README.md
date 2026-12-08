@@ -33,7 +33,12 @@ NaviBeat, anything else. Nothing to install on the client side.
 
 ## What you get
 
-Up to 23 playlists, every one of them optional.
+24 playlists per account with the default settings, every one of them
+optional: 4 for the parts of the day, Rediscover, New Music, Your Loved Songs,
+On Repeat, Your Essentials, Weekly Discovery, 3 Genre Radios, 5 Artist Radios,
+3 Daily Mixes, 2 decade mixes and Wrapped. You can
+[raise or lower the numbered ones](#how-many-of-each-0935), and add Never
+Played and a Blend for each pair of accounts you name.
 
 | Playlist | What is in it |
 |---|---|
@@ -207,6 +212,9 @@ Navidrome treats it as a new plugin that starts over with no history and
 default settings, and with both files in the folder two copies build the same
 mixes. Keep exactly one.
 
+Navidrome will not switch a plugin on until it knows which accounts the plugin
+may act for, so the steps are in the order Navidrome enforces them:
+
 1. Download the file for your Navidrome from [the latest release](../../releases/latest).
 2. Drop it into your Navidrome plugins folder as `navibeat-mixes.ndp`
    (rename the 0.63 file if that is the one you took, and replace any older copy).
@@ -217,13 +225,21 @@ mixes. Keep exactly one.
    Enabled = true
    ```
 
-4. Restart Navidrome, then switch the plugin **on** in **Settings, Plugins**.
+4. Restart Navidrome and open **Settings, Plugins, NaviBeat Mixes**.
+5. **First the Users Permission card.** Switch on "Allow all users", or tick
+   every account that should get mixes under "Selected users", and save the
+   card. Navidrome refuses to enable the plugin while no account is allowed.
+6. **Then switch the plugin on.** The mixes appear within a minute.
 
-**There is no permission prompt.** Navidrome grants a plugin everything its manifest declares at the moment you enable it.
+An account that is not allowed on that card is never handed to the plugin, so
+it gets no playlists even when its name is in "Build mixes only for these
+accounts". From 0.9.35 the log names such an account after every run. Saving
+the card later (to add somebody) reloads the plugin and their mixes follow
+within a minute.
+
+**There is no other permission prompt.** Navidrome grants a plugin everything its manifest declares at the moment you enable it.
 The permission list on the plugin's page is there so you can read what it will be allowed to do before you switch it on.
-**One card does need you: Users Permission.** Switch on "Allow all users", or tick every account that should get mixes under
-"Selected users". An account that is not ticked there is never handed to the plugin, so it gets no playlists even when
-its name is in "Build mixes only for these accounts". Saving that card reloads the plugin and the mixes follow within a minute. This plugin asks for six (five in the 0.63 file):
+This plugin asks for six (five in the 0.63 file):
 
 | Permission | Why |
 |---|---|
@@ -250,7 +266,47 @@ Your mixes appear within a minute of enabling it, and refresh at 04:00 daily
 
 > **To watch a run happen**, set `Plugins.LogLevel = "debug"` in
 > `navidrome.toml` and filter the log for `plugin=navibeat-mixes`. Every run
-> says what it did, including when it found nothing to work with.
+> says what it did, including when it found nothing to work with. From 0.9.35
+> each account gets one summary line per run, for example
+> `user ana: 21 mixes written, 2 left alone (Rediscover 4 of 10 tracks, 1960s 8 of 10 tracks)`.
+
+### What you get on day one
+
+| Mix | On a server you have never played anything on | Fills in when |
+|---|---|---|
+| New Music | Yes | |
+| Genre Radios, decade mixes | Yes, when your files have genre and year tags | |
+| Never Played (if switched on) | Yes | |
+| Your Loved Songs | When you have starred at least 10 songs | You star songs |
+| Rediscover | When 10 songs you starred, or played 3 times or more, have gone a month unplayed | Favourites get older |
+| Your Essentials, Artist Radios, Daily Mixes | When Navidrome already has play counts for you | You listen |
+| Weekly Discovery | When 10 songs played once to three times have gone three months unplayed | Time passes |
+| On Repeat | When 10 songs have two or more plays and were played in the last 30 days | You listen |
+| Morning, Afternoon, Evening, Night | When Navidrome has play counts or stars for you. Personal from the first run on Navidrome 0.64.0 or newer when your play history holds 150 plays; until then, and on 0.63, four different slices of your most played music, and each playlist says so | You listen |
+| Wrapped | When you played at least 10 different songs this year | You listen |
+| Blend | When both accounts have 10 different songs in the plugin's own record | You both listen |
+
+"A server you have never played anything on" is the hard case. If you move the
+plugin onto a Navidrome that already knows your play counts, stars and (on
+0.64.0 or newer) your play history, nearly everything is there on the first
+run. A mix needs 10 songs to be written
+([or the number you set](#configuration)), so a very light listener gets fewer
+playlists rather than short ones, and the summary line in the log says which
+ones were left alone and how many songs each had.
+
+### If something looks wrong
+
+| What you see | Why, and what to do |
+|---|---|
+| Another account gets no playlists | It is not allowed on the plugin's **Users Permission** card. Navidrome only hands the plugin the accounts allowed there, whatever "Build mixes only for these accounts" says. Switch on "Allow all users" or tick the account. From 0.9.35 the log names every account that is in the list and was not handed over. ([#17](https://github.com/nenadjokic/navibeat-mixes/issues/17)) |
+| Nothing happens after an upgrade | Navidrome switches a plugin off whenever its file changes, because the new version may declare different permissions. Switch it on again in Settings, Plugins. |
+| The plugin does not load at all after upgrading to 0.9.35, on Navidrome 0.63 | `navibeat-mixes.ndp` is now the file for 0.64.0 and newer. On 0.63.x take `navibeat-mixes-navidrome-0.63.ndp` and save it as `navibeat-mixes.ndp`. See [Which file do I download?](#which-file-do-i-download) |
+| A second set of the same playlists, or your settings and history are gone | The file in the plugins folder is not called `navibeat-mixes.ndp`, or two copies are there. The file name is the plugin's identity. Keep one file under that exact name and delete the other; the extra playlists have to be deleted by hand. |
+| Music from a library that should not be in the mixes | Fill in "Draw mixes only from these libraries" with the ids of the libraries you do want. See [Drawing mixes from some libraries only](#drawing-mixes-from-some-libraries-only). For single artists or genres there is [Never in a mix](#never-in-a-mix-0935). ([#8](https://github.com/nenadjokic/navibeat-mixes/issues/8)) |
+| "Last access" in Navidrome's user list moves for people who did not listen | Navidrome counted the plugin's own requests as that user's activity. Fixed in Navidrome 0.65.0; upgrade Navidrome, the plugin needs no change. ([#19](https://github.com/nenadjokic/navibeat-mixes/issues/19)) |
+| A numbered mix is missing, or a mix is not refreshed | It found fewer songs than a mix needs and was left alone. The summary line in the log names it and its count. |
+| No personal similar songs | Five things have to be true, see [Personal similar songs](#personal-similar-songs-0934-navidrome-0650-or-newer). The log says once per load when a request arrives without a user name, which means Navidrome is older than 0.65.0 or the account is not allowed on the Users Permission card. |
+| Morning holds what you play in the evening | Before 0.9.35 the slots ran on UTC. See [Whose clock "morning" is](#whose-clock-morning-is-0935). |
 
 ## Personal similar songs (0.9.34, Navidrome 0.65.0 or newer)
 
@@ -333,7 +389,8 @@ one placeholder, `{subject}`:
 ## Configuration
 
 **Everything is a form field in Navidrome's own plugin settings.** No config
-files, no restart. Six groups:
+files, no restart: Navidrome reloads the plugin when you save, and the mixes
+are rebuilt with the new settings within a minute. Six groups:
 
 | Group | What you can change |
 |---|---|
@@ -750,11 +807,11 @@ When the style is `button`, **Button icons and colours** lets you set an icon an
 a colour per mix family. Both are optional: leave them empty and each family gets
 a sensible one, which is what the screenshot above shows.
 
-> **Restart Navidrome after changing plugin settings.** The plugin reads its
-> configuration when Navidrome loads it, so a change made in the settings form
-> does not reach a running plugin. This is Navidrome's plugin lifecycle rather
-> than anything this plugin decides, and it applies to every setting here, not
-> just these.
+> **A saved setting applies by itself.** Navidrome reloads an enabled plugin
+> when its settings are saved, and the plugin rebuilds the mixes a few seconds
+> after every load, so there is nothing to restart. Earlier versions of this
+> page said to restart Navidrome after changing a setting; that was never
+> needed.
 
 ## Support
 

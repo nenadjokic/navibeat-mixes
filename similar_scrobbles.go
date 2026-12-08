@@ -83,7 +83,15 @@ func (similarSongs) GetSimilarSongsByArtist(req metadata.SimilarSongsByArtistReq
 // personalSimilar answers one request, or returns nil when there is nothing
 // personal to say.
 func personalSimilar(username, seedID string, count int, seedTracks func(*library.Client) ([]string, error)) *metadata.SimilarSongsResponse {
-	if username == "" || seedID == "" || count <= 0 {
+	if username == "" {
+		// Silence here used to be undiagnosable: five things have to be true
+		// for a personal answer and every one of them failing looked the
+		// same from outside (#503931). This is the commonest two.
+		logOncePerLoad(onceSimilarNoUser, "a similar songs request arrived with no user name, so there is no personal answer and Navidrome asks the next agent. "+
+			"Navidrome names the user from 0.65.0 on, and only for an account allowed on the plugin's Users Permission card. Said once per plugin load.")
+		return nil
+	}
+	if seedID == "" || count <= 0 {
 		return nil
 	}
 	// "Build mixes only for these accounts" promises that a left-out account

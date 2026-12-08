@@ -193,6 +193,8 @@ func (p *plugin) OnInit() error {
 	// is what helped.
 	resume.ClearWatch(hostStore{})
 	resume.ClearPace(hostStore{})
+	// "Once per load" log lines may be said again after this load.
+	_ = host.KVStoreDelete(onceKeyPrefix + onceSimilarNoUser)
 	// No running id here: OnInit is not a scheduler callback, so the successor
 	// is numbered from the note alone, which after CancelStale above is empty.
 	id, err := resume.Continue(hostScheduler{}, hostStore{}, initDelaySec, "generate", "")
@@ -447,6 +449,17 @@ func generateAll() error {
 		// from doing anything is the setting people file bugs about, and a
 		// typo in the list is exactly how that happens.
 		logf("skipped %d user(s): not in the configured account list", skipped)
+	}
+	// The other half of the same setting (issue #17): a name in the list that
+	// Navidrome never handed over. Said once per finished run, by name,
+	// because nothing else anywhere says why that account has no playlists.
+	handed := make([]string, len(users))
+	for i, u := range users {
+		handed[i] = u.UserName
+	}
+	for _, name := range cfg.NotHandedOver(handed) {
+		logf("account %s is in \"Build mixes only for these accounts\" but Navidrome did not hand it to the plugin, so it gets no mixes. "+
+			"Allow it on the plugin's Users Permission card (Settings, Plugins, NaviBeat Mixes: \"Allow all users\", or tick the account), and check the spelling", name)
 	}
 	logf("generation complete for %s in %v", day, budget.Elapsed().Round(time.Millisecond))
 	return nil
@@ -935,6 +948,12 @@ func generateForUser(cfg config.Config, username string, ledger *resume.Ledger, 
 		if outcome == writeOK {
 			written++
 		}
+		if outcome == writeTooSmall {
+			// Remembered in the ledger for the summary line below, which may
+			// be written by a later call than this one.
+			ledger.NoteSmall(username, e.slot, strings.TrimSpace(strings.TrimPrefix(e.name, cfg.Prefix))+" "+
+				strconv.Itoa(len(e.sel.TrackIDs))+" of "+strconv.Itoa(cfg.MinMixSize)+" tracks")
+		}
 		// One playlist is one step: four or five Subsonic calls, and on a
 		// slow server the yardstick for whether another one fits.
 		budget.Step()
@@ -945,6 +964,13 @@ func generateForUser(cfg config.Config, username string, ledger *resume.Ledger, 
 	if target := controlPlaylistFor(client, cfg); target != nil {
 		publishStyle(client, cfg, target)
 	}
+	// One line per user per run that says what happened (#503931), whatever
+	// number of host calls the run took: the counts come from the ledger.
+	slots := make([]string, len(plan))
+	for i, e := range plan {
+		slots[i] = e.slot
+	}
+	logf("user %s: %s", username, ledger.Summary(username, slots))
 	deletePool(username)
 	ledger.MarkUserDone(username)
 	return true, nil
@@ -1254,6 +1280,28 @@ func saveState(username string, s *collector.State) {
 	if err := host.KVStoreSet(stateKey(username), data); err != nil {
 		logf("could not save listening history for %s: %v", username, err)
 	}
+}
+
+// Log lines that are worth saying once and not on every request.
+//
+// The flag lives in the store and not in a package variable: Navidrome may
+// serve each call from a fresh instance, where a variable would say "not
+// logged yet" every time. OnInit clears the flags, so each load says its
+// lines once.
+const (
+	onceKeyPrefix     = "once:"
+	onceSimilarNoUser = "similar-no-user"
+)
+
+func logOncePerLoad(name, format string, args ...any) {
+	key := onceKeyPrefix + name
+	if _, said, err := host.KVStoreGet(key); err != nil || said {
+		return
+	}
+	if err := host.KVStoreSet(key, []byte("1")); err != nil {
+		return
+	}
+	logf(format, args...)
 }
 
 func logf(format string, args ...any) {

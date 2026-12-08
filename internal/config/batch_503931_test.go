@@ -159,3 +159,22 @@ func TestMinMixSize(t *testing.T) {
 		t.Fatalf("floor above the default mix size = %d, want 30", got)
 	}
 }
+
+// Issue #17: three names in "Build mixes only for these accounts", one of
+// them ticked on the Users Permission card, and nobody else got playlists.
+// Navidrome never hands the plugin an account that is not ticked, so the
+// plugin can at least name the ones it was promised and did not get.
+func TestNotHandedOverNamesTheAccountsNavidromeHeldBack(t *testing.T) {
+	c := load(map[string]string{"onlyForUsers": "dcihon, TCihon ,aoliver"})
+	got := c.NotHandedOver([]string{"Dcihon", "admin"})
+	if !reflect.DeepEqual(got, []string{"TCihon", "aoliver"}) {
+		t.Fatalf("got %v, want TCihon and aoliver", got)
+	}
+	if got := c.NotHandedOver([]string{"dcihon", "tcihon", "aoliver"}); len(got) != 0 {
+		t.Fatalf("got %v, want none", got)
+	}
+	// An empty list means everyone, and then there is nobody to miss.
+	if got := load(nil).NotHandedOver([]string{"a"}); len(got) != 0 {
+		t.Fatalf("got %v, want none", got)
+	}
+}

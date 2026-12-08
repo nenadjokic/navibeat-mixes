@@ -24,6 +24,8 @@ package resume
 import (
 	"encoding/json"
 	"sort"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -45,6 +47,11 @@ type Ledger struct {
 	// fails the same way every time would be retried until 04:00 tomorrow.
 	Marks  map[string]int `json:"marks,omitempty"`
 	Stalls map[string]int `json:"stalls,omitempty"`
+	// Small is, per "<user>|<slot>", what a mix that was left alone for being
+	// too small came to ("Rediscover 4 of 10 tracks"). It is here so the one
+	// summary line at the end of a user's run can name them even when the run
+	// took several host calls (see Summary).
+	Small map[string]string `json:"small,omitempty"`
 }
 
 // NewLedger starts an empty ledger for a day.
@@ -109,11 +116,57 @@ func (l *Ledger) ResetUser(user string) {
 	delete(l.Marks, user)
 	delete(l.Stalls, user)
 	prefix := user + "|"
+	for k := range l.Small {
+		if len(k) > len(prefix) && k[:len(prefix)] == prefix {
+			delete(l.Small, k)
+		}
+	}
 	for k := range l.Done {
 		if k == user || (len(k) > len(prefix) && k[:len(prefix)] == prefix) {
 			delete(l.Done, k)
 		}
 	}
+}
+
+// NoteSmall records that a user's mix was left alone because it selected too
+// few tracks, with the words the summary should use for it.
+func (l *Ledger) NoteSmall(user, slot, note string) {
+	if l.Small == nil {
+		l.Small = map[string]string{}
+	}
+	l.Small[slotKey(user, slot)] = note
+}
+
+// Summary is the one line that says what a user's run did (#503931), given
+// the slots of the plan in plan order: how many mixes were written, which
+// were left alone for being too small, and how many could not be written.
+//
+// A slot that is done and carries a note was left alone; done without a note
+// was written; not done at all is a write that failed on every try.
+func (l *Ledger) Summary(user string, slots []string) string {
+	written, failed := 0, 0
+	var small []string
+	for _, s := range slots {
+		switch note, noted := l.Small[slotKey(user, s)]; {
+		case !l.SlotDone(user, s):
+			failed++
+		case noted:
+			small = append(small, note)
+		default:
+			written++
+		}
+	}
+	out := strconv.Itoa(written) + " mixes written"
+	if written == 1 {
+		out = "1 mix written"
+	}
+	if len(small) > 0 {
+		out += ", " + strconv.Itoa(len(small)) + " left alone (" + strings.Join(small, ", ") + ")"
+	}
+	if failed > 0 {
+		out += ", " + strconv.Itoa(failed) + " could not be written"
+	}
+	return out
 }
 
 // Advance records how far a call got on a user's still unfinished plan.

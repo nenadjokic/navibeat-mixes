@@ -742,6 +742,30 @@ func (c Config) BuildsFor(username string) bool {
 	return false
 }
 
+// NotHandedOver returns the accounts named in "Build mixes only for these
+// accounts" that are not among the users Navidrome handed the plugin, as they
+// were typed. Navidrome only hands over the accounts allowed on the plugin's
+// Users Permission card, so a name in the list and not on the card gets no
+// mixes and, before 0.9.35, no word in the log either (issue #17). A typo in
+// the list shows up the same way. Empty when the list is empty.
+func (c Config) NotHandedOver(handed []string) []string {
+	var out []string
+	for _, want := range c.OnlyForUsers {
+		want = strings.TrimSpace(want)
+		found := false
+		for _, h := range handed {
+			if strings.EqualFold(want, strings.TrimSpace(h)) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			out = append(out, want)
+		}
+	}
+	return out
+}
+
 func splitList(s string) []string {
 	parts := strings.Split(s, ",")
 	out := make([]string, 0, len(parts))
