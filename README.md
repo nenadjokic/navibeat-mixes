@@ -54,7 +54,8 @@ Up to 23 playlists, every one of them optional.
 ### The contents rotate weekly; the names are fixed unless you ask otherwise
 
 Artist Radio, Genre Radio, Daily Mix and the decade mixes draw from a pool far
-deeper than they show: 20 artists behind 5 slots, 12 genres behind 3. Every
+deeper than they show: 20 artists behind 5 slots, 12 genres behind 3 (more
+when you [raise the counts](#how-many-of-each-0935)). Every
 Monday the window moves, so you meet a different part of your own library
 instead of the same top five forever.
 
@@ -364,6 +365,28 @@ order set, and only while New Music is enabled.
 A library with no dates in its tags comes out in exactly the added order, so
 the setting can never make the mix worse than the default. Played tracks still
 go behind unplayed ones in both orders.
+
+### How many of each (0.9.35)
+
+Four numbers in **Which mixes to build**, each next to the switch for its
+family. The defaults are the numbers that were fixed before 0.9.35, so an
+install that never opens them gets the same playlists on the same weekly
+rotation.
+
+| Field | Key | Default | Range | Rotates over |
+|---|---|---|---|---|
+| Number of Genre Radios | `genreRadioCount` | 3 | 1 to 10 | 4 times as many genres, at least 12 |
+| Number of Artist Radios | `artistRadioCount` | 5 | 1 to 20 | 4 times as many artists, at least 20 |
+| Number of Daily Mixes | `dailyMixCount` | 3 | 1 to 10 | the same artists as the Artist Radios |
+| Decade mixes per week | `decadeCount` | 2 | 1 to 6 | 3 times as many decades, at least 6 |
+
+The pool grows with the number, so ten Artist Radios still show different
+artists four weeks running. A genre, artist or decade still has to be able to
+fill a mix to get a number, so a small library can come out with fewer than
+you asked for; the numbering stays 1, 2, 3 with no gaps. If you lower a number,
+the playlists above it stay in your library and stop being refreshed, because
+the plugin never deletes a playlist. Delete them by hand if you do not want
+them. To switch a family off altogether, use its switch.
 
 ### Choosing your decades
 

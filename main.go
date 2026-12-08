@@ -705,7 +705,9 @@ func generateForUser(cfg config.Config, username string, ledger *resume.Ledger, 
 
 	// Same floor and same reason as the artist pool below: a genre that cannot
 	// fill a mix must not be given a number it will then fail to use.
-	for i, g := range mixes.Rotate(mixes.TopGenresOwning(tracks, 12, minMixSize, cfg.MaxPerArtist), week, 3) {
+	// How many of each is a setting since 0.9.35 (defaults 3, 5, 3 and 2,
+	// the old constants), and the pool behind each grows with it.
+	for i, g := range mixes.Rotate(mixes.TopGenresOwning(tracks, cfg.GenrePoolSize(), minMixSize, cfg.MaxPerArtist), week, cfg.GenreRadioCount) {
 		addSubject("genreradio", "genreradio", g, "Genre Radio "+strconv.Itoa(i+1), mixes.NumberedSlot(mixes.GenreRadio, i+1),
 			naming.Sentence("genreradio", g),
 			mixes.BuildForGenre(tracks, g, cfg.MixSize, cfg.MaxPerArtist))
@@ -716,23 +718,31 @@ func generateForUser(cfg config.Config, username string, ledger *resume.Ledger, 
 	// user's library (issue #4). The floor is applied inside TopArtistsOwning
 	// BEFORE the top 20 is taken, so anybody with 20 eligible artists keeps a
 	// pool of exactly 20 and their weekly rotation does not move.
-	artists := mixes.Rotate(mixes.TopArtistsOwning(tracks, 20, minMixSize), week, 5)
+	artistPool := mixes.TopArtistsOwning(tracks, cfg.ArtistPoolSize(), minMixSize)
+	artists := mixes.Rotate(artistPool, week, cfg.ArtistRadioCount)
 	for i, a := range artists {
 		addSubject("artistradio", "artistradio", a, "Artist Radio "+strconv.Itoa(i+1), mixes.NumberedSlot(mixes.ArtistRadio, i+1),
 			naming.Sentence("artistradio", a),
 			mixes.BuildForArtist(tracks, a, cfg.MixSize))
 	}
-	for i := 0; i < 3 && i < len(artists); i++ {
-		sel := mixes.BuildDailyMix(tracks, artists, i, cfg.MixSize, cfg.MaxPerArtist)
+	// The daily mixes are anchored on the artist radios' window. With more
+	// daily mixes than artist radios the window is carried on round the pool
+	// for the extra anchors, so the artist radios stay where they are.
+	anchors := artists
+	if cfg.DailyMixCount > len(artists) {
+		anchors = mixes.RotateWide(artistPool, week, cfg.ArtistRadioCount, cfg.DailyMixCount)
+	}
+	for i := 0; i < cfg.DailyMixCount && i < len(anchors); i++ {
+		sel := mixes.BuildDailyMix(tracks, anchors, i, cfg.MixSize, cfg.MaxPerArtist)
 		add("dailymix", "Daily Mix "+strconv.Itoa(i+1), mixes.NumberedSlot(mixes.DailyMix, i+1),
-			naming.DailySentence(artists[i], sel.Featured), "dailymix", sel)
+			naming.DailySentence(anchors[i], sel.Featured), "dailymix", sel)
 	}
 	// Same floor and same reason as the genre and artist pools: a decade that
 	// cannot fill a mix must not take a rotation slot it will then leave empty.
 	// The listener's always and never lists (navibeat-mixes#20) shape the
 	// pool; with both empty it is the top 6 exactly as before.
-	decades := mixes.DecadePool(tracks, 6, minMixSize, cfg.MaxPerArtist, cfg.DecadesIncludeFor(username), cfg.DecadesExcludeFor(username))
-	for _, d := range mixes.Rotate(decades, week, 2) {
+	decades := mixes.DecadePool(tracks, cfg.DecadePoolSize(), minMixSize, cfg.MaxPerArtist, cfg.DecadesIncludeFor(username), cfg.DecadesExcludeFor(username))
+	for _, d := range mixes.Rotate(decades, week, cfg.DecadeCount) {
 		label := strconv.Itoa(d) + "s"
 		addSubject("decade", "decade", label, label, "decade-"+strconv.Itoa(d),
 			naming.Sentence("decade", label),

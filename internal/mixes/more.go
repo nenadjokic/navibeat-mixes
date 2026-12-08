@@ -975,3 +975,30 @@ func Rotate[T any](pool []T, week, size int) []T {
 	}
 	return out
 }
+
+// RotateWide is Rotate when more items are wanted than the window holds
+// (#503931): it starts exactly where Rotate(pool, week, size) starts and
+// carries on round the pool for `want` items, never repeating one. Its first
+// `size` items are therefore Rotate's window, so a consumer that needs more
+// (the daily mixes, when there are more of them than artist radios) extends
+// the week's window instead of moving it.
+func RotateWide[T any](pool []T, week, size, want int) []T {
+	if len(pool) == 0 || size <= 0 {
+		return nil
+	}
+	if size > len(pool) {
+		size = len(pool)
+	}
+	if want < size {
+		want = size
+	}
+	if want > len(pool) {
+		want = len(pool)
+	}
+	start := (week * size) % len(pool)
+	out := make([]T, 0, want)
+	for i := 0; i < want; i++ {
+		out = append(out, pool[(start+i)%len(pool)])
+	}
+	return out
+}

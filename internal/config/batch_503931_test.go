@@ -47,3 +47,49 @@ func TestSkipRatedIsClampedAndTyposLeaveItOff(t *testing.T) {
 		}
 	}
 }
+
+// How many of each numbered mix. The defaults are the numbers that were
+// hardcoded before 0.9.35, and so are the rotation pools behind them, so an
+// untouched install rotates exactly as it did.
+func TestMixCountsDefaultToWhatWasHardcoded(t *testing.T) {
+	c := load(nil)
+	if c.DailyMixCount != 3 || c.ArtistRadioCount != 5 || c.GenreRadioCount != 3 || c.DecadeCount != 2 {
+		t.Fatalf("counts = %d %d %d %d, want 3 5 3 2", c.DailyMixCount, c.ArtistRadioCount, c.GenreRadioCount, c.DecadeCount)
+	}
+	if c.GenrePoolSize() != 12 || c.ArtistPoolSize() != 20 || c.DecadePoolSize() != 6 {
+		t.Fatalf("pools = %d %d %d, want 12 20 6", c.GenrePoolSize(), c.ArtistPoolSize(), c.DecadePoolSize())
+	}
+}
+
+func TestMixCountsLoadAndTheirPoolsGrow(t *testing.T) {
+	c := load(map[string]string{"dailyMixCount": "6", "artistRadioCount": "10", "genreRadioCount": "5", "decadeCount": "4"})
+	if c.DailyMixCount != 6 || c.ArtistRadioCount != 10 || c.GenreRadioCount != 5 || c.DecadeCount != 4 {
+		t.Fatalf("counts = %d %d %d %d", c.DailyMixCount, c.ArtistRadioCount, c.GenreRadioCount, c.DecadeCount)
+	}
+	if c.GenrePoolSize() != 20 || c.ArtistPoolSize() != 40 || c.DecadePoolSize() != 12 {
+		t.Fatalf("pools = %d %d %d, want 20 40 12", c.GenrePoolSize(), c.ArtistPoolSize(), c.DecadePoolSize())
+	}
+	// A count below the default never shrinks the pool, which would move the
+	// weekly window.
+	c = load(map[string]string{"artistRadioCount": "2", "genreRadioCount": "1", "decadeCount": "1"})
+	if c.GenrePoolSize() != 12 || c.ArtistPoolSize() != 20 || c.DecadePoolSize() != 6 {
+		t.Fatalf("pools = %d %d %d, want 12 20 6", c.GenrePoolSize(), c.ArtistPoolSize(), c.DecadePoolSize())
+	}
+	// More daily mixes than artist radios: the anchors still have to come
+	// from somewhere.
+	c = load(map[string]string{"dailyMixCount": "8", "artistRadioCount": "2"})
+	if c.ArtistPoolSize() != 32 {
+		t.Fatalf("artist pool = %d, want 32", c.ArtistPoolSize())
+	}
+}
+
+func TestMixCountsAreClampedAndTyposKeepTheDefault(t *testing.T) {
+	c := load(map[string]string{"dailyMixCount": "99", "artistRadioCount": "99", "genreRadioCount": "99", "decadeCount": "99"})
+	if c.DailyMixCount != MaxDailyMixes || c.ArtistRadioCount != MaxArtistRadios || c.GenreRadioCount != MaxGenreRadios || c.DecadeCount != MaxDecadeMixes {
+		t.Fatalf("counts = %d %d %d %d", c.DailyMixCount, c.ArtistRadioCount, c.GenreRadioCount, c.DecadeCount)
+	}
+	c = load(map[string]string{"dailyMixCount": "0", "artistRadioCount": "x", "genreRadioCount": "-2", "decadeCount": ""})
+	if c.DailyMixCount != 3 || c.ArtistRadioCount != 5 || c.GenreRadioCount != 3 || c.DecadeCount != 2 {
+		t.Fatalf("counts = %d %d %d %d, want the defaults", c.DailyMixCount, c.ArtistRadioCount, c.GenreRadioCount, c.DecadeCount)
+	}
+}

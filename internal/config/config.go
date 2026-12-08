@@ -113,6 +113,15 @@ type Config struct {
 	NeverArtists       []string
 	NeverGenres        []string
 	SkipRatedAtOrBelow int
+	// How many of each numbered mix (#503931). The defaults are the numbers
+	// that were constants before 0.9.35 (3 daily mixes, 5 artist radios, 3
+	// genre radios, 2 decades a week), so an untouched install is unchanged.
+	// The rotation pools behind them grow with the count; see GenrePoolSize,
+	// ArtistPoolSize and DecadePoolSize.
+	DailyMixCount    int
+	ArtistRadioCount int
+	GenreRadioCount  int
+	DecadeCount      int
 	// WrappedSharing opts in to sending an aggregate recap for a shareable
 	// link. Off unless the user turns it on, and it is the ONLY thing in this
 	// plugin that can send anything anywhere.
@@ -269,6 +278,10 @@ func Defaults() Config {
 	return Config{
 		Prefix:               "\U0001F7E0 ", // large orange circle, the NaviBeat brand colour
 		MixSize:              30,
+		DailyMixCount:        3,
+		ArtistRadioCount:     5,
+		GenreRadioCount:      3,
+		DecadeCount:          2,
 		MaxPerArtist:         3,
 		RediscoverMonths:     6,
 		MinEventsForAffinity: 150,
@@ -442,6 +455,10 @@ func Load(get Getter) Config {
 	if v := strings.TrimSpace(get("decadesExclude")); v != "" {
 		c.DecadesExclude, c.DecadesExcludeByUser = parseDecadeRules(v)
 	}
+	c.DailyMixCount = countSetting(get("dailyMixCount"), c.DailyMixCount, MaxDailyMixes)
+	c.ArtistRadioCount = countSetting(get("artistRadioCount"), c.ArtistRadioCount, MaxArtistRadios)
+	c.GenreRadioCount = countSetting(get("genreRadioCount"), c.GenreRadioCount, MaxGenreRadios)
+	c.DecadeCount = countSetting(get("decadeCount"), c.DecadeCount, MaxDecadeMixes)
 	if v := strings.TrimSpace(get("neverArtists")); v != "" {
 		c.NeverArtists = splitList(v)
 	}
@@ -541,6 +558,62 @@ func Load(get Getter) Config {
 		}
 	}
 	return c
+}
+
+// The most of each numbered mix a server may ask for. A switch turns a
+// family off; the count is how many there are when it is on, so it starts
+// at 1.
+const (
+	MaxDailyMixes   = 10
+	MaxArtistRadios = 20
+	MaxGenreRadios  = 10
+	MaxDecadeMixes  = 6
+)
+
+// countSetting reads one "how many" setting: a positive number up to max, or
+// the default when the field is empty or unreadable.
+func countSetting(raw string, def, max int) int {
+	n, ok := positiveInt(raw)
+	if !ok {
+		return def
+	}
+	if n > max {
+		n = max
+	}
+	return n
+}
+
+// The rotation pools. Each numbered family shows a weekly window into a
+// deeper ranking: 12 genres behind 3 genre radios, 20 artists behind 5 artist
+// radios, 6 decades behind 2 decade mixes. A larger count keeps the same
+// depth (four times the count for genres and artists, three times for
+// decades), so with ten artist radios there are still four weeks of different
+// artists. The pool never goes BELOW its old size, because Rotate places the
+// window at (week * size) % len(pool) and a shorter pool would move every
+// window on the server.
+
+// GenrePoolSize is how many genres the genre radios rotate over.
+func (c Config) GenrePoolSize() int { return atLeast(12, 4*c.GenreRadioCount) }
+
+// ArtistPoolSize is how many artists the artist radios and the daily mixes
+// rotate over. The daily mixes are anchored on the same window, so the
+// larger of the two counts decides.
+func (c Config) ArtistPoolSize() int {
+	n := c.ArtistRadioCount
+	if c.DailyMixCount > n {
+		n = c.DailyMixCount
+	}
+	return atLeast(20, 4*n)
+}
+
+// DecadePoolSize is how many decades the decade mixes rotate over.
+func (c Config) DecadePoolSize() int { return atLeast(6, 3*c.DecadeCount) }
+
+func atLeast(floor, n int) int {
+	if n < floor {
+		return floor
+	}
+	return n
 }
 
 // MaxSkipRating is the most "skip songs rated at or below" takes.
