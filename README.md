@@ -117,6 +117,27 @@ Once there is enough, the same playlist changes to:
 
 You never have to guess which one you are looking at.
 
+### Whose clock "morning" is (0.9.35)
+
+Morning is 05:00 to 11:00 on **your server's clock**. Until 0.9.35 it was
+05:00 to 11:00 UTC: a Navidrome plugin's own clock is always UTC, whatever
+zone the server is in, so the slots were an hour or two out in Central Europe
+and most of a day out in California.
+
+There is no time zone setting. Navidrome runs the daily refresh on the server's
+local time, so when that run starts the plugin compares the hour it was
+promised with its own UTC clock and has the server's offset. It does this every
+day, so daylight saving corrects itself at the next run. The first daily run
+after you install 0.9.35 logs one line, for example
+`server clock is UTC-08:00, read from the 4:00 daily run`, and from then on
+plays are counted under your local hour. What was counted before is moved:
+the hour counts exactly, and each song's slot counts by whole slots, which is
+as exact as a six hour slot allows.
+
+If Navidrome runs in a container with no `TZ` set, the server's clock *is* UTC,
+the line says `UTC+00:00`, and the daily refresh is at 04:00 UTC too. Set `TZ`
+on the container (for example `TZ=Europe/Belgrade`) and both follow it.
+
 ## Privacy
 
 Your listening history lives in Navidrome's own key-value store and is never

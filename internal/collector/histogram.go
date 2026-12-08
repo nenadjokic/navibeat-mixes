@@ -47,6 +47,11 @@ type State struct {
 	// of a new year empties the counter.
 	Year      int            `json:"year,omitempty"`
 	YearPlays map[string]int `json:"yearPlays,omitempty"`
+	// Offset is the clock the hour and slot counts above are expressed in,
+	// in minutes east of UTC. 0 is the plugin's own clock, which is UTC on
+	// every server (internal/clock), and is what every state stored before
+	// 0.9.35 was counted in. See Rebucket.
+	Offset int `json:"offset,omitempty"`
 }
 
 // LegacyYear is the year every play belongs to in a state stored before the
@@ -109,6 +114,59 @@ func (s *State) Accept(e Event) bool {
 	}
 	return true
 }
+
+// Rebucket moves the stored counts onto the server's clock once its offset
+// from UTC is known, or has changed (#503931). It reports whether anything
+// moved. The caller hands Accept local times from then on.
+//
+// Hours move exactly, by whole hours. A per-track count only says which of
+// the four six-hour slots a play fell in, not the hour, so each slot moves
+// as a whole to the slot that now covers most of it: an offset within three
+// hours of UTC leaves the slots where they are (most of each one is still
+// right), UTC-8 moves every slot back by one, and so on. That is the cheap
+// correction; plays counted from here on are bucketed exactly.
+//
+// The shifts are taken as differences of rounded values, so a daylight
+// saving hour forward and the hour back in autumn cancel out.
+func (s *State) Rebucket(offset int) bool {
+	if offset == s.Offset {
+		return false
+	}
+	hours := roundDiv(offset, 60) - roundDiv(s.Offset, 60)
+	slots := roundDiv(offset, 360) - roundDiv(s.Offset, 360)
+	s.Offset = offset
+
+	if h := mod(hours, 24); h != 0 {
+		var moved [24]int
+		for i, n := range s.Hours {
+			moved[(i+h)%24] = n
+		}
+		s.Hours = moved
+	}
+	if k := mod(slots, len(mixes.TimeSlots)); k != 0 {
+		for id, counts := range s.Tracks {
+			moved := make(map[string]int, len(counts))
+			for i, slot := range mixes.TimeSlots {
+				if n := counts[string(slot)]; n > 0 {
+					moved[string(mixes.TimeSlots[(i+k)%len(mixes.TimeSlots)])] = n
+				}
+			}
+			s.Tracks[id] = moved
+		}
+	}
+	return true
+}
+
+// roundDiv divides rounding to the nearest whole number, halves away from
+// zero.
+func roundDiv(a, b int) int {
+	if a < 0 {
+		return -((-a + b/2) / b)
+	}
+	return (a + b/2) / b
+}
+
+func mod(a, n int) int { return ((a % n) + n) % n }
 
 // PlaysInYear returns the accepted plays per track inside that calendar year.
 // Only the newest year seen is kept, so any other year is empty: a year

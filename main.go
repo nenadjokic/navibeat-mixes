@@ -28,6 +28,7 @@ import (
 	"github.com/navidrome/navidrome/plugins/pdk/go/scheduler"
 	"github.com/navidrome/navidrome/plugins/pdk/go/scrobbler"
 
+	"github.com/nenadjokic/navibeat-mixes/internal/clock"
 	"github.com/nenadjokic/navibeat-mixes/internal/collector"
 	"github.com/nenadjokic/navibeat-mixes/internal/config"
 	"github.com/nenadjokic/navibeat-mixes/internal/library"
@@ -78,7 +79,69 @@ const (
 	// A parked candidate pool outlives the run it belongs to by a day at
 	// most; DecodePool refuses it by key long before that.
 	poolTTLSec = 24 * 60 * 60
+	// The server's offset from UTC in minutes, learned from the daily run
+	// (see learnClock). Absent until the first daily run after 0.9.35.
+	clockKey = "clock:offset"
+	// The local hour the daily schedule is registered for.
+	refreshHour = 4
 )
+
+// The server's wall clock.
+//
+// time.Now() inside the plugin is UTC on every server (internal/clock has the
+// measurement), so everything that means "what time is it for the person
+// listening" goes through hostNow instead: the hour a play is bucketed under,
+// the day the run ledger belongs to, the year Wrapped is named after, the
+// date in a playlist's machine line. Durations and budgets keep time.Now.
+//
+// hostOffsetMin is read from the store at the start of every host call
+// (loadClock), never carried from one call to the next: Navidrome may serve
+// each call from a fresh instance, and a package variable is only as old as
+// the instance.
+var hostOffsetMin int
+
+func loadClock() {
+	hostOffsetMin = 0
+	data, ok, err := host.KVStoreGet(clockKey)
+	if err != nil || !ok {
+		return
+	}
+	if n, err := strconv.Atoi(string(data)); err == nil && n > -24*60 && n < 24*60 {
+		hostOffsetMin = n
+	}
+}
+
+func hostTime(t time.Time) time.Time { return t.In(clock.Zone(hostOffsetMin)) }
+
+func hostNow() time.Time { return hostTime(time.Now()) }
+
+// learnClock is called when the DAILY schedule fires, and only then: that
+// callback is the one moment the plugin knows what the server's clock reads
+// (localHour:00, Navidrome's cron runs on the server's local time). The
+// difference to the plugin's own UTC reading is the server's offset. It is
+// learned again on every daily run, so a daylight saving change is picked up
+// the next morning with nobody touching a setting.
+//
+// Until the first daily run after an upgrade nothing is known and the offset
+// stays 0, which is exactly how every version before 0.9.35 behaved.
+func learnClock(localHour int) {
+	offset, ok := clock.InferOffset(time.Now(), localHour)
+	if !ok {
+		logf("the daily run reached the plugin late, so the server's clock was not read from it this time (still %s)", clock.Label(hostOffsetMin))
+		return
+	}
+	_, known, _ := host.KVStoreGet(clockKey)
+	if known && offset == hostOffsetMin {
+		return
+	}
+	if err := host.KVStoreSet(clockKey, []byte(strconv.Itoa(offset))); err != nil {
+		logf("could not remember the server's clock: %v", err)
+		return
+	}
+	logf("server clock is %s, read from the %d:00 daily run (the plugin's own clock is always UTC); time-of-day mixes, the daily refresh date and Wrapped's year follow it, and the listening record was moved from %s",
+		clock.Label(offset), localHour, clock.Label(hostOffsetMin))
+	hostOffsetMin = offset
+}
 
 func init() {
 	lifecycle.Register(&plugin{})
@@ -109,6 +172,7 @@ var (
 // took longer than that on the first user's pool alone. Scheduled, the same
 // work runs under the budget and the continuation chain like every other run.
 func (p *plugin) OnInit() error {
+	loadClock()
 	if _, err := host.SchedulerScheduleRecurring(scheduleCron, "generate", scheduleID); err != nil {
 		logf("could not register the daily schedule: %v", err)
 	}
@@ -125,7 +189,7 @@ func (p *plugin) OnInit() error {
 	// the morning's run had already marked every user done. Someone who just
 	// installed or upgraded the plugin is owed a full run now, so the day's
 	// ledger is forgotten before it starts.
-	saveLedger(resume.NewLedger(resume.DayOf(time.Now())))
+	saveLedger(resume.NewLedger(resume.DayOf(hostNow())))
 	// And so is the kill count, along with the bite the last instance settled
 	// on. A mark left by the instance that was just unloaded belongs to a
 	// chain the host has already forgotten, and starting the first run after
@@ -206,6 +270,13 @@ func (p *plugin) OnCallback(req scheduler.SchedulerCallbackRequest) error {
 	// running id, and a stale one would misnumber the control path.
 	runningScheduleID = req.ScheduleID
 	defer func() { runningScheduleID = "" }()
+	loadClock()
+	// Only the recurring daily schedule: a continuation, the first run after
+	// a load and the control poll all fire at times that say nothing about
+	// the server's clock.
+	if req.ScheduleID == scheduleID {
+		learnClock(refreshHour)
+	}
 	if req.Payload == "control" {
 		return pollControl()
 	}
@@ -324,7 +395,7 @@ func armWatch(watch *resume.Watch, phase, username string) {
 func generateAll() error {
 	cfg := config.Load(func(key string) string { v, _ := pdk.GetConfig(key); return v })
 	budget := resume.StartBudget(time.Duration(cfg.BudgetSeconds)*time.Second, time.Now)
-	day := resume.DayOf(time.Now())
+	day := resume.DayOf(hostNow())
 	ledger := loadLedger(day)
 
 	call, ok := takeBite(day, false)
@@ -445,6 +516,7 @@ func generateForUser(cfg config.Config, username string, ledger *resume.Ledger, 
 	}
 
 	client := library.New(host.SubsonicAPICall, username)
+	now := hostNow()
 
 	// The release-date list is fetched only when New Music is enabled and set
 	// to rank on it: it is the one consumer, and it costs up to albumPages
@@ -454,7 +526,7 @@ func generateForUser(cfg config.Config, username string, ledger *resume.Ledger, 
 		AlbumPages:     bite.AlbumPages,
 		SkipStarred:    bite.SkipStarred,
 		ByReleaseDate:  byRelease,
-		Year:           time.Now().Year(),
+		Year:           now.Year(),
 		MusicFolderIDs: cfg.Libraries, // #502335
 	}
 	// The parked pool is only ever this run's: same day, same options, and
@@ -515,7 +587,6 @@ func generateForUser(cfg config.Config, username string, ledger *resume.Ledger, 
 	tracks = mixes.FilterGenres(tracks, cfg.GenreDenylist, cfg.GenreNoiseThreshold)
 
 	state := loadState(username)
-	now := time.Now()
 
 	// Every mix is described in one place, so adding one is a line here rather
 	// than a new branch. The SLOT is fixed per entry and is what identifies the
@@ -989,10 +1060,13 @@ func (p *plugin) NowPlaying(scrobbler.NowPlayingRequest) error { return nil }
 // popularity for weeks while it warms up. The setting decides who gets
 // playlists, not who is worth remembering.
 func (p *plugin) Scrobble(req scrobbler.ScrobbleRequest) error {
+	loadClock()
 	state := loadState(req.Username)
-	at := time.Unix(req.Timestamp, 0)
+	// The server's local time, so the play is counted under the hour the
+	// listener's clock showed (internal/clock).
+	at := hostTime(time.Unix(req.Timestamp, 0))
 	if req.Timestamp == 0 {
-		at = time.Now()
+		at = hostNow()
 	}
 	accepted := state.Accept(collector.Event{
 		TrackID:  req.Track.ID,
@@ -1031,12 +1105,17 @@ func canonicalUser(name string) string {
 
 func stateKey(username string) string { return "hist:" + username }
 
+// loadState returns the listening record on the server's clock: a record
+// counted under another offset (every record from before 0.9.35 was counted
+// in UTC) is moved first. The move is in memory; the collector stores it with
+// the next play it accepts.
 func loadState(username string) *collector.State {
-	data, ok, err := host.KVStoreGet(stateKey(username))
-	if err != nil || !ok {
-		return collector.NewState()
+	state := collector.NewState()
+	if data, ok, err := host.KVStoreGet(stateKey(username)); err == nil && ok {
+		state = collector.Unmarshal(data)
 	}
-	return collector.Unmarshal(data)
+	state.Rebucket(hostOffsetMin)
+	return state
 }
 
 func saveState(username string, s *collector.State) {
@@ -1179,7 +1258,7 @@ func pollControl() error {
 		// shelf until the next poll noticed.
 		rebuilt := protocol.Format(
 			"NaviBeat uses this playlist to talk to the Mixes plugin. Safe to delete if you do not use NaviBeat.",
-			protocol.Meta{Kind: "control", Slot: "control", Date: time.Now().Format("2006-01-02"), Mode: "ready", Count: 0},
+			protocol.Meta{Kind: "control", Slot: "control", Date: hostNow().Format("2006-01-02"), Mode: "ready", Count: 0},
 		) + "\n" + protocol.FormatResult(result, cmd.Slot, cmd.Nonce)
 		rebuilt = protocol.AppendLine(rebuilt, protocol.FormatStyle(protocol.Style(cfg.MixStyle)))
 		if client.SetComment(target.ID, rebuilt) == nil {
@@ -1206,7 +1285,7 @@ func runCommand(cfg config.Config, username string, cmd protocol.Command) error 
 // ledger for them is forgotten and the whole plan is rebuilt, under the same
 // budget as the nightly run and with the same continuation if it runs long.
 func regenerateUserNow(cfg config.Config, username string) error {
-	day := resume.DayOf(time.Now())
+	day := resume.DayOf(hostNow())
 	ledger := loadLedger(day)
 	ledger.ResetUser(username)
 	// A re-roll is a request for a fresh look at the library, so the pool
