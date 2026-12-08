@@ -6,7 +6,7 @@
 # reach one, and the admin password is a well known development value.
 #
 # Usage:
-#   make                # build navibeat-mixes.ndp first
+#   make                # build both .ndp files first
 #   dev/up.sh           # start the container and install the plugin
 #   dev/verify.sh       # assert the plugin did its job
 set -euo pipefail
@@ -18,7 +18,11 @@ PORT="${ND_PORT:-4544}"
 # Pinned on purpose: the plugin ABI has to match the host it is built against,
 # and the PDK version in go.mod is pinned to this same release.
 IMAGE="ghcr.io/navidrome/navidrome:0.63.1"
-NDP="navibeat-mixes.ndp"
+# The image above is 0.63.1, so this installs the 0.63 build. A server older
+# than 0.64.0 refuses to load navibeat-mixes.ndp since 0.9.35 (that name is now
+# the 0.64 and newer build). Installed under the plain name, because the file
+# name is the plugin's identity in Navidrome.
+NDP="navibeat-mixes-navidrome-0.63.ndp"
 
 if [[ ! -f "$NDP" ]]; then
   echo "$NDP not found, run 'make' first" >&2
@@ -26,7 +30,7 @@ if [[ ! -f "$NDP" ]]; then
 fi
 
 mkdir -p dev/music dev/data dev/plugins
-cp "$NDP" dev/plugins/
+cp "$NDP" dev/plugins/navibeat-mixes.ndp
 
 # A library with nothing in it makes every mix degenerate, so drop in one
 # generated track if ffmpeg is around. Real development wants a few hundred

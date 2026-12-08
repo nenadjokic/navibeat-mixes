@@ -13,7 +13,7 @@
       "reason": "Required to read your library and create the playlists."
     },
     "users": {
-      "reason": "Required to build mixes per user. Every Subsonic call needs a user to act as. With the Navidrome 0.64 file on Navidrome 0.65.0 or newer, it is also what tells the plugin who asked for similar songs, so it can answer from that person's own listening."
+      "reason": "Required to build mixes per user. Every Subsonic call needs a user to act as. On Navidrome 0.65.0 or newer it is also what tells the plugin who asked for similar songs, so it can answer from that person's own listening."
     },
     "kvstore": {
       "reason": "Required to remember when you listen to what, which is what makes the mixes personal. Stays on your server."

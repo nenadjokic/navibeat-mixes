@@ -4,24 +4,33 @@
 # works: Navidrome's own example Makefile supports both, and the WASM ABI is
 # the same either way. See README for the measured size difference.
 #
-# TWO DOWNLOADS FROM ONE SOURCE (0.9.20 on):
+# TWO DOWNLOADS FROM ONE SOURCE (0.9.20 on), NAMES SWAPPED IN 0.9.35:
 #
-#   navibeat-mixes.ndp                  default build, Navidrome 0.63.1 and newer
-#   navibeat-mixes-navidrome-0.64.ndp   built with -tags scrobbles, 0.64.0 and newer
+#   navibeat-mixes.ndp                  built with -tags scrobbles, Navidrome 0.64.0 and newer
+#   navibeat-mixes-navidrome-0.63.ndp   default build, Navidrome 0.63.1 to 0.63.x
 #
-# They cannot be one file. The 0.64 build imports scrobbleretriever_getscrobbles,
-# and a server older than 0.64.0 has no such host function, so it refuses to load
-# the plugin at all (see history_none.go). The default asset keeps its old name so
-# every existing "latest release" link and dev/up.sh keep working.
+# They cannot be one file. The scrobbles build imports
+# scrobbleretriever_getscrobbles, and a server older than 0.64.0 has no such
+# host function, so it refuses to load the plugin at all (see history_none.go).
 #
 # ⛔ THE FILE NAME IS THE PLUGIN'S IDENTITY in Navidrome (plugins/package.go,
 # pluginIDFromPath; manager_sync.go on 0.63.2), and its settings row and its KV
-# store directory (host_kvstore.go, DataFolder/plugins/<name>) hang off it. The
-# 0.64 asset needs a different name only because one release cannot carry two
-# assets of the same name. A user must install it AS navibeat-mixes.ndp, or it
-# is a second plugin with an empty listening clock. Say so in every release note.
+# store directory (host_kvstore.go, DataFolder/plugins/<name>) hang off it. One
+# release cannot carry two assets of the same name, so one of the two has to be
+# renamed by hand to navibeat-mixes.ndp after download, or it is a second
+# plugin with an empty listening clock.
+#
+# Up to 0.9.34 the file that needed renaming was the 0.64 one, and on v0.9.33
+# that was 1031 of 1322 downloads: four people in five had to rename a file.
+# From 0.9.35 the plain name is the build for current Navidrome, and the long
+# name is the one for 0.63.x, which is the shrinking side.
+#
+# ⛔ THE RISK OF THE SWAP, and every release note for 0.9.35 must LEAD with it:
+# somebody on Navidrome 0.63.x who takes navibeat-mixes.ndp out of habit gets a
+# file their server refuses to load. They need navibeat-mixes-navidrome-0.63.ndp,
+# saved as navibeat-mixes.ndp.
 NDP    := navibeat-mixes.ndp
-NDP64  := navibeat-mixes-navidrome-0.64.ndp
+NDP63  := navibeat-mixes-navidrome-0.63.ndp
 TINYGO := $(shell command -v tinygo 2> /dev/null)
 # The ONE source of truth for the version. Navidrome shows this string in its
 # Plugins list, so it is what a user reads back to you in a bug report.
@@ -29,18 +38,12 @@ VERSION := $(shell python3 -c "import json;print(json.load(open('manifest.json')
 
 .PHONY: all test clean check-emdash check-version release-tag
 
-all: $(NDP) $(NDP64)
+all: $(NDP) $(NDP63)
 
 SOURCES := main.go $(wildcard *.go) $(wildcard internal/*/*.go) go.mod
 
-plugin.wasm: $(SOURCES)
-ifdef TINYGO
-	tinygo build -target wasip1 -buildmode=c-shared -o $@ .
-else
-	GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o $@ .
-endif
-
-# The 0.64 wasm, with the scrobble history read compiled in (history_scrobbles.go).
+# The wasm for Navidrome 0.64.0 and newer, with the play history read compiled
+# in (history_scrobbles.go, similar_scrobbles.go).
 build/navidrome-0.64/plugin.wasm: $(SOURCES)
 	@mkdir -p $(dir $@)
 ifdef TINYGO
@@ -49,25 +52,35 @@ else
 	GOOS=wasip1 GOARCH=wasm go build -tags scrobbles -buildmode=c-shared -o $@ .
 endif
 
-# manifest.json in the repo is the 0.64 manifest: it declares scrobbleRetriever,
-# which the 0.64 build needs, because Navidrome 0.64 registers the scrobble host
-# functions only for a plugin that declares it (plugins/manager_loader.go).
+# The wasm for Navidrome 0.63.x: the default build, which imports no host
+# function a 0.63 server lacks (history_none.go).
+build/navidrome-0.63/plugin.wasm: $(SOURCES)
+	@mkdir -p $(dir $@)
+ifdef TINYGO
+	tinygo build -target wasip1 -buildmode=c-shared -o $@ .
+else
+	GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o $@ .
+endif
+
+# manifest.json in the repo is the manifest of the 0.64 and newer build: it
+# declares scrobbleRetriever, which that build needs, because Navidrome
+# registers the scrobble host functions only for a plugin that declares it
+# (plugins/manager_loader.go).
 #
-# The default package gets a copy WITHOUT that permission. Declaring it would not
-# break anything (0.63.x drops the unknown key, 0.64 accepts it), but on a 0.64
-# server it would show the admin a permission whose reason describes a read the
-# default build never makes, and hand the plugin a host service it never calls.
-build/default/manifest.json: manifest.json
+# The 0.63 package gets a copy WITHOUT that permission. Declaring it would not
+# break anything (0.63.x drops the unknown key), but it would show the admin a
+# permission whose reason describes a read that build never makes.
+build/navidrome-0.63/manifest.json: manifest.json
 	@mkdir -p $(dir $@)
 	python3 -c "import json,sys;m=json.load(open('manifest.json'));m['permissions'].pop('scrobbleRetriever',None);json.dump(m,open(sys.argv[1],'w'),ensure_ascii=False,indent=2)" $@
 
-$(NDP): plugin.wasm build/default/manifest.json
-	@rm -f $@
-	zip -j $@ build/default/manifest.json plugin.wasm
-
-$(NDP64): build/navidrome-0.64/plugin.wasm manifest.json
+$(NDP): build/navidrome-0.64/plugin.wasm manifest.json
 	@rm -f $@
 	zip -j $@ manifest.json build/navidrome-0.64/plugin.wasm
+
+$(NDP63): build/navidrome-0.63/plugin.wasm build/navidrome-0.63/manifest.json
+	@rm -f $@
+	zip -j $@ build/navidrome-0.63/manifest.json build/navidrome-0.63/plugin.wasm
 
 # Unit tests run natively. The PDK ships stub implementations behind
 # `//go:build !wasip1` precisely so plugin logic stays testable off-target.
@@ -119,10 +132,13 @@ check-version:
 check-schema:
 	@python3 scripts/check-manifest-schema.py
 
-release-tag: check-version check-schema test check-emdash $(NDP) $(NDP64)
+release-tag: check-version check-schema test check-emdash $(NDP) $(NDP63)
 	git tag "v$(VERSION)"
-	@echo "tagged v$(VERSION). Now: git push origin v$(VERSION) && gh release create v$(VERSION) $(NDP) $(NDP64)"
-	@echo "Release notes must say: on 0.64 rename $(NDP64) to $(NDP) in the plugins folder."
+	@echo "tagged v$(VERSION). Now: git push origin v$(VERSION) && gh release create v$(VERSION) $(NDP) $(NDP63)"
+	@echo "Release notes must LEAD with the files (CHANGELOG.md has the text): $(NDP) is for Navidrome 0.64.0 and newer;"
+	@echo "on 0.63.x download $(NDP63) and save it as $(NDP) in the plugins folder."
 
+# The last two names are what builds before 0.9.35 left behind: the default
+# wasm in the repo root, and the 0.64 asset under its old long name.
 clean:
-	rm -rf plugin.wasm build $(NDP) $(NDP64)
+	rm -rf build $(NDP) $(NDP63) plugin.wasm navibeat-mixes-navidrome-0.64.ndp

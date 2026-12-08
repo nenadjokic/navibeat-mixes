@@ -84,7 +84,7 @@ starred and when you last played each track, so there is nothing to wait for.
 **The time-of-day mixes are personal on the first run on Navidrome 0.64.0 or
 newer (0.9.35).** Navidrome records every play in its scrobbles table, and from
 0.64.0 a plugin can read that table through the ScrobbleRetriever host service.
-The Navidrome 0.64 file reads the last year of your plays once, on the first
+The standard file (`navibeat-mixes.ndp`) reads the last year of your plays once, on the first
 run for each account the plugin has seen fewer than 150 plays of, and counts
 them by the hour you played them, with the same duplicate rule a live play
 gets. If that history holds 150 plays or more, Morning, Afternoon, Evening and
@@ -96,14 +96,14 @@ Wrapped (your plays since 1 January).
 chose. The Subsonic API exposes only a track's *last* play, never the
 individual plays, so there is no way to ask a 0.63 server what you listen to
 at 08:00. The plugin has to watch plays go past and build that picture itself.
-A server older than 0.64.0 cannot load the 0.64 file at all
-(see [Which file do I download?](#which-file-do-i-download)).
+A server older than 0.64.0 cannot load the standard file at all and needs the
+0.63 file (see [Which file do I download?](#which-file-do-i-download)).
 
 **Wrapped is one calendar year (0.9.35).** "Wrapped 2026" holds your most played
 songs of 2026, and on 1 January a new "Wrapped 2027" starts empty and fills as
-you listen, while last year's playlist stays where it is. The Navidrome 0.64
-file counts from Navidrome's own play history, so the year is complete even
-when the plugin was installed in November. The default file counts with its own
+you listen, while last year's playlist stays where it is. The standard file
+counts from Navidrome's own play history, so the year is complete even
+when the plugin was installed in November. The 0.63 file counts with its own
 record, which starts on the day the plugin was installed. Before 0.9.35 the
 count never reset, so a new year's Wrapped would have started with last year's
 plays in it.
@@ -159,37 +159,57 @@ and a test fails the build if any other field ever appears in that payload.
 
 ## Requirements
 
-- Navidrome **0.63.1 or newer**, with plugins enabled
-  (the `navibeat-mixes-navidrome-0.64.ndp` file needs **0.64.0 or newer**)
-- Personal similar songs: the 0.64 file on Navidrome **0.65.0 or newer**, with the plugin listed in `Agents`
+- Navidrome **0.64.0 or newer**, with plugins enabled, for `navibeat-mixes.ndp`
+- Navidrome **0.63.1 to 0.63.x** is still supported, with its own file,
+  `navibeat-mixes-navidrome-0.63.ndp`
+- Personal similar songs: Navidrome **0.65.0 or newer**, with the plugin listed in `Agents`
 - Nothing else
 
 ## Install
 
 ### Which file do I download?
 
-Each release has two files. Pick the one for your Navidrome:
+**`navibeat-mixes.ndp`.** That is the file for Navidrome 0.64.0 and newer, and
+it goes into the plugins folder under exactly that name. Nothing to rename.
 
-| Your Navidrome | File | On Repeat counts |
+Only a server still on Navidrome 0.63 needs the other file:
+
+| Your Navidrome | File | Rename it? |
 |---|---|---|
-| 0.63.1 to 0.63.x | `navibeat-mixes.ndp` | your all-time play count |
-| 0.64.0 or newer | `navibeat-mixes-navidrome-0.64.ndp` | your plays in the last 30 days |
+| 0.64.0 or newer | `navibeat-mixes.ndp` | No |
+| 0.63.1 to 0.63.x | `navibeat-mixes-navidrome-0.63.ndp` | Yes, save it as `navibeat-mixes.ndp` |
 
-Everything else is the same in both. The 0.64 file does not load on 0.63.x,
-because it calls a host service older servers do not have. The default file
-works on 0.64 too, it just keeps the all-time count.
+> **Changed in 0.9.35, and it matters if you are on Navidrome 0.63.** Up to
+> 0.9.34 `navibeat-mixes.ndp` was the file for 0.63 and the newer servers had
+> to rename a file called `navibeat-mixes-navidrome-0.64.ndp`. The names are
+> now the other way round, because four downloads in five were the file that
+> needed renaming. On 0.63.x, `navibeat-mixes.ndp` from 0.9.35 on **does not
+> load**: Navidrome 0.63 has no play history service and refuses a plugin that
+> asks for one. Take `navibeat-mixes-navidrome-0.63.ndp` instead. If you are on
+> 0.64 or newer and renamed the 0.64 file until now, just stop renaming:
+> download `navibeat-mixes.ndp` and replace the old one.
 
-**Whichever you pick, it goes into the plugins folder as `navibeat-mixes.ndp`.**
+What the 0.63 file does without, because Navidrome 0.63 cannot give it:
+
+| | `navibeat-mixes.ndp` (0.64.0+) | 0.63 file |
+|---|---|---|
+| Time-of-day mixes | Personal on the first run, from your play history | Learn over a few weeks |
+| On Repeat | Your plays in the last 30 days | Your all-time play count |
+| Wrapped | The whole calendar year | The year since the plugin was installed |
+| Personal similar songs | Yes, on Navidrome 0.65.0 or newer | No |
+
+Everything else is the same in both.
+
+**The file in the plugins folder must be called `navibeat-mixes.ndp`.**
 Navidrome uses the file name as the plugin's identity, and keeps the plugin's
-settings and its listening history under that name. Save the 0.64 file under
-any other name and Navidrome treats it as a new plugin that starts over with no
-history and default settings, and with both files in the folder two copies
-build the same mixes. So rename `navibeat-mixes-navidrome-0.64.ndp` to
-`navibeat-mixes.ndp`, replacing the old file, and keep only one.
+settings and its listening history under that name. Under any other name
+Navidrome treats it as a new plugin that starts over with no history and
+default settings, and with both files in the folder two copies build the same
+mixes. Keep exactly one.
 
 1. Download the file for your Navidrome from [the latest release](../../releases/latest).
 2. Drop it into your Navidrome plugins folder as `navibeat-mixes.ndp`
-   (rename the 0.64 file, replace any older copy).
+   (rename the 0.63 file if that is the one you took, and replace any older copy).
 3. Enable plugins in `navidrome.toml` if you have not already:
 
    ```toml
@@ -203,7 +223,7 @@ build the same mixes. So rename `navibeat-mixes-navidrome-0.64.ndp` to
 The permission list on the plugin's page is there so you can read what it will be allowed to do before you switch it on.
 **One card does need you: Users Permission.** Switch on "Allow all users", or tick every account that should get mixes under
 "Selected users". An account that is not ticked there is never handed to the plugin, so it gets no playlists even when
-its name is in "Build mixes only for these accounts". Saving that card reloads the plugin and the mixes follow within a minute. This plugin asks for five (six in the 0.64 file):
+its name is in "Build mixes only for these accounts". Saving that card reloads the plugin and the mixes follow within a minute. This plugin asks for six (five in the 0.63 file):
 
 | Permission | Why |
 |---|---|
@@ -212,7 +232,7 @@ its name is in "Build mixes only for these accounts". Saving that card reloads t
 | `users` | Mixes are per user, and every Subsonic call needs a user |
 | `kvstore` | To remember when you listen to what |
 | `http` | Only if you switch on Wrapped sharing (off by default), and only to navibeat.app |
-| `scrobbleRetriever` | 0.64 file only: On Repeat counts your plays of the last 30 days from Navidrome's own play history, Wrapped counts your plays since 1 January, the time-of-day mixes start from your last year of plays, and [personal similar songs](#personal-similar-songs-0934-navidrome-0650-or-newer) reads the last 180 days |
+| `scrobbleRetriever` | Not in the 0.63 file. On Repeat counts your plays of the last 30 days from Navidrome's own play history, Wrapped counts your plays since 1 January, the time-of-day mixes start from your last year of plays, and [personal similar songs](#personal-similar-songs-0934-navidrome-0650-or-newer) reads the last 180 days |
 
 Your mixes appear within a minute of enabling it, and refresh at 04:00 daily
 (your server's time; "Refresh hour" under Tuning moves it, 0.9.35).
@@ -247,9 +267,9 @@ Five things have to be true:
 1. **Navidrome 0.65.0 or newer.** From 0.65.0 Navidrome tells a plugin which
    user asked for similar songs. Older servers do not, and the plugin then
    stays out of the way.
-2. **The Navidrome 0.64 file**, installed as `navibeat-mixes.ndp` (see
+2. **The standard file, `navibeat-mixes.ndp`** (see
    [Which file do I download?](#which-file-do-i-download)). The answer is
-   built from the play history, which only that file can read. The default
+   built from the play history, which the 0.63 file cannot read, so the 0.63
    file does not answer similar-songs requests.
 3. **The plugin listed in `Agents`.** Navidrome only asks agents that are
    named there, in that order, and the plugin's name is its file name without
@@ -591,7 +611,7 @@ files are never modified.
 ## Building from source
 
 ```bash
-make          # produces navibeat-mixes.ndp and navibeat-mixes-navidrome-0.64.ndp
+make          # produces navibeat-mixes.ndp (0.64+) and navibeat-mixes-navidrome-0.63.ndp
 make test     # unit tests, run natively
 ```
 
@@ -610,8 +630,8 @@ installing, it more than halves the binary that ships to every user:
 You need a scratch Navidrome. **Never point this at a server you care about.**
 
 ```bash
-make          # build the .ndp
-dev/up.sh     # throwaway Navidrome on port 4544, plugin installed and enabled
+make          # build both .ndp files
+dev/up.sh     # throwaway Navidrome 0.63.1 on port 4544, the 0.63 file installed and enabled
 dev/verify.sh # assert the plugin loaded and did its job
 ```
 
