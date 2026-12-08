@@ -26,10 +26,19 @@ type Options struct {
 	Reach int
 	// Count caps the answer. Zero or less answers nothing.
 	Count int
+	// MinSongs and MinSessions are the evidence an answer needs (#503931):
+	// at least MinSongs songs, found in at least MinSessions sessions that
+	// held a seed and something near it. Below either, Rank answers nothing.
+	// Any answer, however thin, stops Navidrome from asking the next agent
+	// for that request, so one evening with two songs around the seed must
+	// not replace what Deezer or ListenBrainz would have said. Zero or less
+	// switches that floor off.
+	MinSongs    int
+	MinSessions int
 }
 
 // Defaults are the values the plugin uses.
-var Defaults = Options{SessionGap: 30 * time.Minute, Reach: 5}
+var Defaults = Options{SessionGap: 30 * time.Minute, Reach: 5, MinSongs: 5, MinSessions: 2}
 
 type score struct {
 	support   int       // sessions in which the song was played near a seed
@@ -61,14 +70,17 @@ func Rank(plays []mixes.Play, seeds map[string]bool, opt Options) []string {
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].At.Before(sorted[j].At) })
 
 	scores := map[string]*score{}
+	shared := 0
 	start := 0
 	for i := 1; i <= len(sorted); i++ {
 		if i == len(sorted) || sorted[i].At.Sub(sorted[i-1].At) > opt.SessionGap {
-			scoreSession(collapse(sorted[start:i]), seeds, opt.Reach, scores)
+			if scoreSession(collapse(sorted[start:i]), seeds, opt.Reach, scores) {
+				shared++
+			}
 			start = i
 		}
 	}
-	if len(scores) == 0 {
+	if len(scores) == 0 || len(scores) < opt.MinSongs || shared < opt.MinSessions {
 		return nil
 	}
 
@@ -110,7 +122,10 @@ func collapse(session []mixes.Play) []mixes.Play {
 	return out
 }
 
-func scoreSession(session []mixes.Play, seeds map[string]bool, reach int, scores map[string]*score) {
+// scoreSession adds one session to the scores and reports whether it shared
+// anything with a seed: a seed was played in it and at least one other song
+// was played near that seed.
+func scoreSession(session []mixes.Play, seeds map[string]bool, reach int, scores map[string]*score) bool {
 	var seedAt []int
 	for i, p := range session {
 		if seeds[p.TrackID] {
@@ -118,7 +133,7 @@ func scoreSession(session []mixes.Play, seeds map[string]bool, reach int, scores
 		}
 	}
 	if len(seedAt) == 0 {
-		return
+		return false
 	}
 
 	type near struct {
@@ -165,4 +180,34 @@ func scoreSession(session []mixes.Play, seeds map[string]bool, reach int, scores
 			s.last = n.last
 		}
 	}
+	return len(inSession) > 0
+}
+
+// Keep walks a ranked answer and keeps the songs `keep` allows, at most
+// `count` of them. It holds the same floor Rank does: when fewer than
+// minSongs are allowed in all, it returns nil, so an answer the "never in a
+// mix" settings thinned out too far lets Navidrome ask the next agent. A nil
+// keep allows every song. keep is called only as far down the ranking as the
+// answer needs, because the caller may pay a server call per song.
+func Keep(ranked []string, keep func(id string) bool, count, minSongs int) []string {
+	need := count
+	if minSongs > need {
+		need = minSongs
+	}
+	kept := make([]string, 0, need)
+	for _, id := range ranked {
+		if len(kept) >= need {
+			break
+		}
+		if keep == nil || keep(id) {
+			kept = append(kept, id)
+		}
+	}
+	if count <= 0 || len(kept) == 0 || len(kept) < minSongs {
+		return nil
+	}
+	if len(kept) > count {
+		kept = kept[:count]
+	}
+	return kept
 }

@@ -233,12 +233,14 @@ Five things have to be true:
    account ticked). Navidrome passes the name only for a user the plugin may
    see.
 
-When the plugin has nothing to say (you never played that song, or played it
-with nothing around it), it answers nothing and Navidrome asks the next agent
-in the list, exactly as before. When it does answer, even with a few songs,
-Navidrome takes that answer and does not ask the agents after it for that
-request. A short answer is topped up by Navidrome's fallbacks (for example
-songs by similar artists), not by the next agent's own similar-songs list.
+The plugin answers only when it has real evidence: at least 5 songs, found in
+at least 2 of your listening sessions that held the seed. With less than that
+(you never played that song, or played it once with a couple of songs around
+it), it answers nothing and Navidrome asks the next agent in the list, exactly
+as before. This floor exists because any answer, however short, ends the
+question: Navidrome takes it and does not ask the agents after it for that
+request, and tops a short answer up from its own fallbacks (for example songs
+by similar artists), not from the next agent's similar-songs list.
 Every song it returns is a song from your history, matched by its id, so a
 deleted file simply drops out.
 
