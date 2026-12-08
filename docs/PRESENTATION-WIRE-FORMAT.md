@@ -208,3 +208,15 @@ came up empty in the settings page and nothing typed into them ever reached the 
 The keys are now `nameMorning`, `iconMorning`, `colorMorning`. The plugin still reads both older
 shapes, the dotted key and the nested object JsonForms used to save, so an install configured before
 the rename keeps its names, icons and colours.
+
+## Kinds and slots added in 0.9.35
+
+- **Never Played** (optional, off by default) is an ordinary six-field `nb1:` descriptor with kind
+  `neverplayed` and slot `neverplayed`. A client that does not know the kind treats it as `other`
+  and still shows the playlist.
+- **Numbered mixes can go past the old counts.** "Number of Genre Radios", "Number of Artist Radios"
+  and "Number of Daily Mixes" are settings now, so slots `genreradio-1` to `genreradio-10`,
+  `artistradio-1` to `artistradio-20` and `dailymix-1` to `dailymix-10` can appear. Do not assume
+  three, five and three.
+- **The date field is the server's local date** from the first daily run under 0.9.35 on. Before
+  that it was the UTC date, because a plugin's own clock is always UTC.

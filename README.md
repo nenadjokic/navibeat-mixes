@@ -172,6 +172,13 @@ and a test fails the build if any other field ever appears in that payload.
 
 ## Install
 
+New in 0.9.35: see [CHANGELOG.md](CHANGELOG.md). The short version: the file
+for Navidrome 0.64.0 and newer is now plain `navibeat-mixes.ndp`, Wrapped is
+one calendar year, the time-of-day mixes follow your server's clock and are
+personal on the first run, and there are new optional settings (never in a
+mix, how many of each mix, Deep library, Never Played, refresh hour, smallest
+mix).
+
 ### Which file do I download?
 
 **`navibeat-mixes.ndp`.** That is the file for Navidrome 0.64.0 and newer, and
