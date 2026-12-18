@@ -190,9 +190,15 @@ func scoreSession(session []mixes.Play, seeds map[string]bool, reach int, scores
 // keep allows every song. keep is called only as far down the ranking as the
 // answer needs, because the caller may pay a server call per song.
 func Keep(ranked []string, keep func(id string) bool, count, minSongs int) []string {
+	if count <= 0 || len(ranked) == 0 || len(ranked) < minSongs {
+		return nil
+	}
 	need := count
 	if minSongs > need {
 		need = minSongs
+	}
+	if need > len(ranked) {
+		need = len(ranked)
 	}
 	kept := make([]string, 0, need)
 	for _, id := range ranked {
@@ -203,7 +209,7 @@ func Keep(ranked []string, keep func(id string) bool, count, minSongs int) []str
 			kept = append(kept, id)
 		}
 	}
-	if count <= 0 || len(kept) == 0 || len(kept) < minSongs {
+	if len(kept) == 0 || len(kept) < minSongs {
 		return nil
 	}
 	if len(kept) > count {

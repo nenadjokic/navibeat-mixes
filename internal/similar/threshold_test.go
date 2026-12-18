@@ -90,3 +90,33 @@ func TestKeepDropsRefusedSongsAndHoldsTheFloor(t *testing.T) {
 		t.Fatalf("got %v, want the first three", got)
 	}
 }
+
+func TestKeepReturnsNilEarlyWithoutCallingKeep(t *testing.T) {
+	ranked := []string{"A", "B", "C"}
+	calls := 0
+	keep := func(string) bool {
+		calls++
+		return true
+	}
+
+	if got := Keep(ranked, keep, 0, 5); got != nil {
+		t.Fatalf("count=0: got %v, want nil", got)
+	}
+	if calls != 0 {
+		t.Fatalf("count=0: keep called %d times, want 0", calls)
+	}
+
+	if got := Keep(ranked, keep, -1, 0); got != nil {
+		t.Fatalf("count=-1: got %v, want nil", got)
+	}
+	if calls != 0 {
+		t.Fatalf("count=-1: keep called %d times, want 0", calls)
+	}
+
+	if got := Keep(ranked, keep, 5, 5); got != nil {
+		t.Fatalf("short ranked: got %v, want nil", got)
+	}
+	if calls != 0 {
+		t.Fatalf("short ranked: keep called %d times, want 0", calls)
+	}
+}
