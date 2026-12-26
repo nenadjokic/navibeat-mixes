@@ -3,6 +3,25 @@
 Releases before 0.9.35 are described on the
 [releases page](https://github.com/nenadjokic/navibeat-mixes/releases).
 
+## 0.9.36
+
+### Which file to download
+
+| Your Navidrome | Download | Rename it? |
+|---|---|---|
+| 0.64.0 or newer | `navibeat-mixes.ndp` | No |
+| 0.63.1 to 0.63.x | `navibeat-mixes-navidrome-0.63.ndp` | Yes, save it as `navibeat-mixes.ndp` |
+
+Navidrome switches a plugin off when its file changes; switch it on again in
+Settings, Plugins.
+
+### Changed
+
+- **Fewer requests to your server.** With a "Never in a mix" rule set, the
+  plugin asked the server about every similar song even when the list was too
+  short to make a mix. Now it stops before asking. Your mixes stay the same.
+  (#22, by @vefose)
+
 ## 0.9.35
 
 ### Read this first: the two download files changed names
