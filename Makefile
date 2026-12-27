@@ -36,7 +36,7 @@ TINYGO := $(shell command -v tinygo 2> /dev/null)
 # Plugins list, so it is what a user reads back to you in a bug report.
 VERSION := $(shell python3 -c "import json;print(json.load(open('manifest.json'))['version'])")
 
-.PHONY: all test clean check-emdash check-version release-tag
+.PHONY: all test test-engine clean check-emdash check-version release-tag
 
 all: $(NDP) $(NDP63)
 
@@ -91,6 +91,14 @@ $(NDP63): build/navidrome-0.63/plugin.wasm build/navidrome-0.63/manifest.json
 test:
 	go test ./internal/...
 
+# The same code inside the engine Navidrome runs plugins in (#504184): native
+# tests passed while every arm64 server outside UTC crashed. Needs TinyGo, and
+# proves something only on an arm64 machine. See dev/enginetest/main.go.
+test-engine:
+	@mkdir -p build
+	tinygo build -target wasip1 -o build/enginecheck.wasm ./internal/collector/enginecheck
+	cd dev/enginetest && go run . ../../build/enginecheck.wasm
+
 # Hard project rule: no em dash anywhere, including code and comments.
 #
 # Portable on purpose. The old line used `grep -P`, which macOS's BSD grep
@@ -132,7 +140,7 @@ check-version:
 check-schema:
 	@python3 scripts/check-manifest-schema.py
 
-release-tag: check-version check-schema test check-emdash $(NDP) $(NDP63)
+release-tag: check-version check-schema test test-engine check-emdash $(NDP) $(NDP63)
 	git tag "v$(VERSION)"
 	@echo "tagged v$(VERSION). Now: git push origin v$(VERSION) && gh release create v$(VERSION) $(NDP) $(NDP63)"
 	@echo "Release notes must LEAD with the files (CHANGELOG.md has the text): $(NDP) is for Navidrome 0.64.0 and newer;"

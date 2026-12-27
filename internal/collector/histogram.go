@@ -190,11 +190,16 @@ func (s *State) Rebucket(offset int) bool {
 	s.Offset = offset
 
 	if h := mod(hours, 24); h != 0 {
-		var moved [24]int
-		for i, n := range s.Hours {
-			moved[(i+h)%24] = n
+		// The old counts are copied to a slice on purpose (#504184). Ranging
+		// over the array itself, or moving into a second array, is valid Go
+		// that wazero 1.12.0, Navidrome's plugin engine, compiles wrongly on
+		// arm64: it stopped with "index out of range" and every run ended
+		// here. make test-engine holds it.
+		old := make([]int, len(s.Hours))
+		copy(old, s.Hours[:])
+		for i := range old {
+			s.Hours[(i+h)%len(s.Hours)] = old[i]
 		}
-		s.Hours = moved
 	}
 	if k := mod(slots, len(mixes.TimeSlots)); k != 0 {
 		for id, counts := range s.Tracks {

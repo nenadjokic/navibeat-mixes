@@ -3,6 +3,27 @@
 Releases before 0.9.35 are described on the
 [releases page](https://github.com/nenadjokic/navibeat-mixes/releases).
 
+## 0.9.37
+
+### Which file to download
+
+| Your Navidrome | Download | Rename it? |
+|---|---|---|
+| 0.64.0 or newer | `navibeat-mixes.ndp` | No |
+| 0.63.1 to 0.63.x | `navibeat-mixes-navidrome-0.63.ndp` | Yes, save it as `navibeat-mixes.ndp` |
+
+Navidrome switches a plugin off when its file changes; switch it on again in
+Settings, Plugins.
+
+### Fixed
+
+- **Mixes refresh again on ARM servers.** With 0.9.35 and 0.9.36, a server
+  with an ARM processor (a Raspberry Pi, for example) and a clock other than
+  UTC stopped refreshing mixes after the first daily run. The log said
+  "Scheduler callback failed" and "wasm error: unreachable". Install 0.9.37
+  and the next run works. Your listening record is kept, and new plays are
+  counted in it again.
+
 ## 0.9.36
 
 ### Which file to download
